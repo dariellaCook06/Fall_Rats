@@ -11,10 +11,9 @@ GameObject:
   - component: {fileID: 7264804400605014506}
   - component: {fileID: 7118744423817285936}
   - component: {fileID: 6809384930735335256}
-  - component: {fileID: 8898244860185514304}
   m_Layer: 0
   m_Name: CountEgg
-  m_TagString: Untagged
+  m_TagString: Equipo A
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -67,7 +66,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3135265638
+  GlobalObjectIdHash: 1353354907
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -82,22 +81,3 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
---- !u!114 &8898244860185514304
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4586964287955157262}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 586351ab80b57bb468e61c4813ff9389, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CountTeam
-  ShowTopMostFoldoutHeaderGroup: 1
-  teamName: Equipo A
-  eggsInBasket:
-    UpdateTraits:
-      MinSecondsBetweenUpdates: 0
-      MaxSecondsBetweenUpdates: 0
-    m_InternalValue: 0

@@ -1,3 +1,4 @@
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,8 +21,19 @@ public class PlayerController : NetworkBehaviour
     // Sonido del salto
     private AudioSource jumpSound;
 
-    // Puntos acumulados del jugador sincronizados en red (empiezan en 0)
+    // Puntos acumulados del jugador sincronizados en red 
     public NetworkVariable<int> points = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    public NetworkVariable<int> teamId = new NetworkVariable<int>(1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    public NetworkVariable<FixedString32Bytes> playerName = new NetworkVariable<FixedString32Bytes>("Jugador", NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    // El dueño pide al servidor que guarde su nombre
+    [ServerRpc]
+    public void SetPlayerNameServerRpc(FixedString32Bytes newName)
+    {
+        playerName.Value = newName;
+    }
 
     // Suma puntos de forma segura desde el servidor
     public void AddPoints(int amount)
@@ -31,7 +43,21 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
+        Debug.Log($"[PUNTOS] client={OwnerClientId} +{amount} | {points.Value} -> {points.Value + amount}");
+
         points.Value += amount;
+    }
+
+    // Reinicia los puntos SOLO al empezar una partida nueva.
+    public void ResetPoints()
+    {
+        if (!IsServer)
+        {
+            return;
+        }
+
+        Debug.Log($"[RESET] client={OwnerClientId} | {points.Value} -> 0");
+        points.Value = 0;
     }
 
     private void Awake()
@@ -56,6 +82,7 @@ public class PlayerController : NetworkBehaviour
             rb.isKinematic = !IsServer;
         }
     }
+
     private void Update()
     {
         // Solo el jugador dueño lee sus propias teclas
@@ -176,7 +203,7 @@ public class PlayerController : NetworkBehaviour
         // Mantenemos la velocidad vertical y aplicamos X y Z
         rb.linearVelocity = new Vector3(targetVelocity.x, rb.linearVelocity.y, targetVelocity.z);
 
-        // Orientamos el jugador hacia la dirección en la que se mueve
+        // Orientamos al jugador hacia la dirección en la que se mueve
         if (moveDirection != Vector3.zero)
         {
             Vector3 lookTarget = transform.position + moveDirection;

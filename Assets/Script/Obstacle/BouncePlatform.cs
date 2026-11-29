@@ -3,57 +3,79 @@ using UnityEngine;
 
 public class BouncePlatform : NetworkBehaviour
 {
-    [SerializeField] private float bounceForce = 12f;
+    public float bounceForce = 12f;
 
     private Rigidbody rb;
 
     private void Awake()
     {
+        // Buscamos el Rigidbody de la plataforma
         rb = GetComponent<Rigidbody>();
-
-        // Kinematic para que la plataforma no se mueva ni la empuje el jugador
-        if (rb != null)
-        {
-            rb.isKinematic = true;
-        }
     }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
-        // Mantenemos kinematic en servidor y clientes
+        // Configuramos el Rigidbody para mantener la plataforma fija
         if (rb != null)
         {
             rb.isKinematic = true;
         }
     }
 
-    private void OnCollisionEnter(Collision collision)
+    public override void OnNetworkDespawn()
     {
-        if (!IsServer) return;
-
-        PlayerController player = collision.gameObject.GetComponentInParent<PlayerController>();
-        Rigidbody playerRb = collision.gameObject.GetComponentInParent<Rigidbody>();
-
-        if (player != null && playerRb != null)
-        {
-            BouncePlayerServerRpc(player.NetworkObjectId);
-        }
+        base.OnNetworkDespawn();
     }
 
-    [ServerRpc(RequireOwnership = false)]
-    private void BouncePlayerServerRpc(ulong playerNetworkId)
+    private void OnCollisionEnter(Collision collision)
     {
-        if (!IsServer) return;
-
-        if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(playerNetworkId, out NetworkObject obj))
+        // Comprobamos si somos el servidor
+        if (!IsServer)
         {
-            Rigidbody targetRb = obj.GetComponent<Rigidbody>();
-            if (targetRb != null)
+            return;
+        }
+
+        // Buscamos el controlador del jugador que ha tocado la plataforma
+        PlayerController player = collision.gameObject.GetComponentInParent<PlayerController>();
+        if (player == null)
+        {
+            return;
+        }
+
+        // Buscamos el NetworkObject del jugador
+        NetworkObject playerNetObj = player.GetComponent<NetworkObject>();
+        if (playerNetObj == null || !playerNetObj.IsSpawned)
+        {
+            return;
+        }
+
+        // Aplicamos el rebote al jugador
+        ApplyBounce(playerNetObj);
+    }
+
+    private void ApplyBounce(NetworkObject obj)
+    {
+        // Comprobamos si somos el servidor y tenemos el objeto del jugador
+        if (!IsServer || obj == null)
+        {
+            return;
+        }
+
+        // Buscamos el objeto del jugador dentro de los objetos de la red
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.SpawnManager != null)
+        {
+            if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(obj.NetworkObjectId, out NetworkObject spawnedObj) && spawnedObj != null)
             {
-                targetRb.AddForce(Vector3.up * bounceForce, ForceMode.Impulse);
-                BounceClientRpc(obj.OwnerClientId);
+                // Buscamos el Rigidbody del jugador
+                Rigidbody targetRb = spawnedObj.GetComponent<Rigidbody>();
+                if (targetRb != null && !targetRb.isKinematic)
+                {
+                    // Aplicamos una fuerza hacia arriba
+                    targetRb.AddForce(Vector3.up * bounceForce, ForceMode.Impulse);
+                    BounceClientRpc(spawnedObj.OwnerClientId);
+                }
             }
         }
     }
@@ -61,6 +83,7 @@ public class BouncePlatform : NetworkBehaviour
     [ClientRpc]
     private void BounceClientRpc(ulong clientId)
     {
+        // Mostramos el jugador que ha recibido el rebote
         Debug.Log($"[RED] Rebote del jugador {clientId}");
     }
 }

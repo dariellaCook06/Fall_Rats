@@ -1,47 +1,91 @@
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
 using Unity.Netcode;
+using UnityEngine;
 
 public class RespawnScript : NetworkBehaviour
 {
-    public static bool canDrop = false;
+    public bool canDrop = false;
 
-    private readonly Dictionary<GameObject, Transform> assigned = new Dictionary<GameObject, Transform>();
+    private readonly List<ulong> assignedClientIds = new List<ulong>();
+    private readonly List<Vector3> assignedPositions = new List<Vector3>();
     private readonly List<Transform> freeSpawns = new List<Transform>();
     private bool countdownStarted = false;
 
     public override void OnNetworkSpawn()
     {
-        canDrop = false;
-        freeSpawns.Clear();
-        assigned.Clear();
+        base.OnNetworkSpawn();
 
+        // Reiniciamos los datos de los jugadores
+        canDrop = false;
+        countdownStarted = false;
+        assignedClientIds.Clear();
+        assignedPositions.Clear();
+        freeSpawns.Clear();
+
+        // Buscamos los puntos de aparición
         foreach (GameObject go in GameObject.FindGameObjectsWithTag("Respawn"))
+        {
             freeSpawns.Add(go.transform);
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        base.OnNetworkDespawn();
+
+        // Detenemos las corrutinas y limpiamos los datos
+        StopAllCoroutines();
+        canDrop = false;
+        countdownStarted = false;
+        assignedClientIds.Clear();
+        assignedPositions.Clear();
+        freeSpawns.Clear();
     }
 
     private void Update()
     {
-        if (!IsServer || canDrop) return;
-
-        // 1. Asigna un spawn libre al azar a cada jugador y lo mantiene flotando
-        foreach (GameObject p in GameObject.FindGameObjectsWithTag("Player"))
+        // Comprobamos si podemos asignar los puntos de aparición
+        if (!IsServer || canDrop || NetworkManager.Singleton == null)
         {
-            if (!assigned.ContainsKey(p) && freeSpawns.Count > 0)
-            {
-                int r = Random.Range(0, freeSpawns.Count);
-                assigned[p] = freeSpawns[r];
-                freeSpawns.RemoveAt(r);
-            }
-
-            if (assigned.TryGetValue(p, out Transform spot))
-                HoldPlayerClientRpc(p.GetComponent<NetworkObject>().NetworkObjectId, spot.position);
+            return;
         }
 
-        // 2. Sin número fijo: en cuanto todos los conectados estén en su sitio, empieza la cuenta atrás
+        // Recorremos los jugadores de la partida
+        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+        {
+            // Buscamos el NetworkObject del jugador
+            NetworkObject playerNetObj = client.PlayerObject;
+            if (playerNetObj == null || !playerNetObj.CompareTag("Player"))
+            {
+                continue;
+            }
+
+            // Buscamos si el jugador ya tiene un punto asignado
+            int index = assignedClientIds.IndexOf(client.ClientId);
+            if (index < 0 && freeSpawns.Count > 0)
+            {
+                // Elegimos un punto de aparición aleatorio
+                int randomIndex = Random.Range(0, freeSpawns.Count);
+                Vector3 chosenPos = freeSpawns[randomIndex].position;
+                freeSpawns.RemoveAt(randomIndex);
+
+                // Guardamos el jugador y su posición
+                assignedClientIds.Add(client.ClientId);
+                assignedPositions.Add(chosenPos);
+                index = assignedClientIds.Count - 1;
+            }
+
+            // Mantenemos al jugador en su posición asignada
+            if (index >= 0)
+            {
+                HoldPlayerClientRpc(playerNetObj.NetworkObjectId, assignedPositions[index]);
+            }
+        }
+
+        // Comprobamos si todos los jugadores tienen un punto asignado
         int connectedCount = NetworkManager.Singleton.ConnectedClientsList.Count;
-        if (!countdownStarted && connectedCount > 0 && assigned.Count >= connectedCount)
+        if (!countdownStarted && connectedCount > 0 && assignedClientIds.Count >= connectedCount)
         {
             countdownStarted = true;
             StartCoroutine(ReleaseAfterDelay());
@@ -50,20 +94,41 @@ public class RespawnScript : NetworkBehaviour
 
     private IEnumerator ReleaseAfterDelay()
     {
+        // Esperamos antes de dejar caer a los jugadores
         yield return new WaitForSeconds(3f);
+
+        // Comprobamos si somos el servidor
+        if (!IsServer)
+        {
+            yield break;
+        }
+
+        // Permitimos que los jugadores puedan caer
+        canDrop = true;
         ReleaseClientRpc();
     }
 
     [ClientRpc]
     private void HoldPlayerClientRpc(ulong netId, Vector3 pos)
     {
-        foreach (GameObject p in GameObject.FindGameObjectsWithTag("Player"))
+        // Comprobamos si existe el NetworkManager
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.SpawnManager == null)
         {
-            if (p.TryGetComponent<NetworkObject>(out var no) && no.NetworkObjectId == netId)
+            return;
+        }
+
+        // Buscamos al jugador por su NetworkObjectId
+        if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(netId, out NetworkObject netObj) && netObj != null)
+        {
+            // Colocamos al jugador en su punto de aparición
+            netObj.transform.position = pos;
+
+            // Buscamos el Rigidbody del jugador
+            Rigidbody rb = netObj.GetComponent<Rigidbody>();
+            if (rb != null)
             {
-                p.transform.position = pos;
-                if (p.TryGetComponent<Rigidbody>(out var rb)) rb.isKinematic = true;
-                break;
+                // Bloqueamos el movimiento del jugador
+                rb.isKinematic = true;
             }
         }
     }
@@ -71,8 +136,19 @@ public class RespawnScript : NetworkBehaviour
     [ClientRpc]
     private void ReleaseClientRpc()
     {
+        // Permitimos que los jugadores puedan caer
         canDrop = true;
+
+        // Recorremos los jugadores de la partida
         foreach (GameObject p in GameObject.FindGameObjectsWithTag("Player"))
-            if (p.TryGetComponent<Rigidbody>(out var rb)) rb.isKinematic = false;
+        {
+            // Buscamos el Rigidbody del jugador
+            Rigidbody rb = p.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                // Activamos el movimiento del jugador
+                rb.isKinematic = false;
+            }
+        }
     }
 }

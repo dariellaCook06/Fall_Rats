@@ -1,6 +1,7 @@
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 public class PlayerCamera : NetworkBehaviour
 {
@@ -32,6 +33,7 @@ public class PlayerCamera : NetworkBehaviour
 
     private static PlayerCamera localInstance;
     private bool cursorFree;
+
     public static void SetCursorVisible(bool visible)
     {
         if (localInstance == null)
@@ -85,6 +87,7 @@ public class PlayerCamera : NetworkBehaviour
         currentDesiredPos = transform.position;
 
         localInstance = this;
+        SceneManager.activeSceneChanged += OnActiveSceneChanged;
         SetCursorVisible(false);
     }
 
@@ -92,6 +95,7 @@ public class PlayerCamera : NetworkBehaviour
     {
         if (localInstance == this)
         {
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             localInstance = null;
         }
 
@@ -99,6 +103,31 @@ public class PlayerCamera : NetworkBehaviour
         Cursor.visible = true;
 
         base.OnNetworkDespawn();
+    }
+
+    private void OnActiveSceneChanged(Scene oldScene, Scene newScene)
+    {
+        if (newScene.name == "ShowRanking")
+        {
+            SetCursorVisible(true);
+        }
+        else if (newScene.name != "Lobby")
+        {
+            SetCursorVisible(false);
+        }
+    }
+
+    private void Update()
+    {
+        if (!IsOwner)
+        {
+            return;
+        }
+
+        if (Keyboard.current != null && Keyboard.current.leftCtrlKey.wasPressedThisFrame)
+        {
+            SetCursorVisible(!cursorFree);
+        }
     }
 
     private void LateUpdate()

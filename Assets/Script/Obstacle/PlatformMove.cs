@@ -4,33 +4,39 @@ using UnityEngine;
 
 public class PlatformMove : NetworkBehaviour
 {
-    [Header("Movimiento circular")]
     public float speed = 2f;
     public float radius = 3f;
 
     private Rigidbody rb;
-
     private Vector3 centerPos;
     private float angle;
-
-    private readonly HashSet<Rigidbody> playersOnTop = new HashSet<Rigidbody>();
+    private readonly List<Rigidbody> playersOnTop = new List<Rigidbody>();
 
     private void Awake()
     {
+        // Buscamos el Rigidbody de la plataforma
         rb = GetComponent<Rigidbody>();
+
+        // Guardamos la posición inicial de la plataforma
         if (rb != null)
         {
-            rb.isKinematic = true;
-            rb.useGravity = false;
+            centerPos = rb.position;
         }
-
-        centerPos = rb != null ? rb.position : transform.position;
+        else
+        {
+            centerPos = transform.position;
+        }
     }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
+        // Reiniciamos el ángulo y limpiamos la lista de jugadores
+        angle = 0f;
+        playersOnTop.Clear();
+
+        // Configuramos el Rigidbody y guardamos la posición central
         if (rb != null)
         {
             rb.isKinematic = true;
@@ -43,41 +49,83 @@ public class PlatformMove : NetworkBehaviour
         }
     }
 
-    private void FixedUpdate()
-    { 
-        if (!IsServer || rb == null) return;
+    public override void OnNetworkDespawn()
+    {
+        base.OnNetworkDespawn();
 
+        // Reiniciamos el ángulo y limpiamos la lista de jugadores
+        angle = 0f;
+        playersOnTop.Clear();
+    }
+
+    private void FixedUpdate()
+    {
+        // Comprobamos si somos el servidor y tenemos el Rigidbody
+        if (!IsServer || rb == null)
+        {
+            return;
+        }
+
+        // Actualizamos el ángulo del movimiento
         angle += speed * Time.fixedDeltaTime;
 
+        // Calculamos la nueva posición de la plataforma en círculo
         float x = centerPos.x + Mathf.Cos(angle) * radius;
         float z = centerPos.z + Mathf.Sin(angle) * radius;
         Vector3 targetPos = new Vector3(x, centerPos.y, z);
 
+        // Calculamos el desplazamiento y movemos la plataforma
         Vector3 deltaMove = targetPos - rb.position;
         rb.MovePosition(targetPos);
 
-        playersOnTop.RemoveWhere(playerRb => playerRb == null);
-
-        foreach (Rigidbody playerRb in playersOnTop)
+        // Recorremos los jugadores que están encima de la plataforma
+        for (int i = playersOnTop.Count - 1; i >= 0; i--)
         {
-            if (playerRb.isKinematic) continue;
+            Rigidbody playerRb = playersOnTop[i];
+
+            // Comprobamos si el jugador sigue existiendo
+            if (playerRb == null)
+            {
+                playersOnTop.RemoveAt(i);
+                continue;
+            }
+
+            // Comprobamos si el Rigidbody permite el movimiento
+            if (playerRb.isKinematic)
+            {
+                continue;
+            }
+
+            // Movemos al jugador junto con la plataforma
             playerRb.MovePosition(playerRb.position + deltaMove);
         }
     }
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (!IsServer) return;
-        if (!collision.gameObject.CompareTag("Player")) return;
+        // Comprobamos si somos el servidor y si hemos tocado un jugador
+        if (!IsServer || !collision.gameObject.CompareTag("Player"))
+        {
+            return;
+        }
 
+        // Buscamos el Rigidbody del jugador
         Rigidbody playerRb = collision.rigidbody;
-        if (playerRb == null) return;
+        if (playerRb == null)
+        {
+            return;
+        }
 
+        // Comprobamos si el contacto se ha producido por la parte superior
         for (int i = 0; i < collision.contactCount; i++)
         {
             if (collision.GetContact(i).normal.y < -0.5f)
             {
-                playersOnTop.Add(playerRb);
+                // Añadimos al jugador a la lista si todavía no está
+                if (!playersOnTop.Contains(playerRb))
+                {
+                    playersOnTop.Add(playerRb);
+                }
                 break;
             }
         }
@@ -85,11 +133,13 @@ public class PlatformMove : NetworkBehaviour
 
     private void OnCollisionExit(Collision collision)
     {
-        if (!IsServer) return;
-
-        if (collision.rigidbody != null)
+        // Comprobamos si somos el servidor y tenemos el Rigidbody del jugador
+        if (!IsServer || collision.rigidbody == null)
         {
-            playersOnTop.Remove(collision.rigidbody);
+            return;
         }
+
+        // Quitamos al jugador de la lista
+        playersOnTop.Remove(collision.rigidbody);
     }
 }

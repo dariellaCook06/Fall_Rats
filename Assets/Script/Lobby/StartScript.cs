@@ -1,4 +1,5 @@
 using TMPro;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,6 +12,10 @@ public class StartScript : NetworkBehaviour
     public TextMeshProUGUI readyButtonText;
     public TextMeshProUGUI playersCounterText;
     public NextMinigameLoader nextMinigameLoader;
+
+    // AÑADIDO: arrastra aquí el TMP_InputField donde el jugador escribe su nombre.
+    public TMP_InputField nameInput;
+
     private int readyCount = 0;
     private bool isReady = false;
     private bool isStarting = false;
@@ -74,11 +79,29 @@ public class StartScript : NetworkBehaviour
     {
         if (!IsSpawned || isStarting) return;
 
+        // AÑADIDO: guarda el nombre escrito antes de marcar el Ready.
+        SubmitPlayerName();
+
         isReady = !isReady;
         if (readyButtonText != null)
             readyButtonText.text = isReady ? "Quitar Ready" : "Ready";
 
         AddReadyServerRpc(isReady ? 1 : -1);
+    }
+
+    // Busca tu Player local y le manda el nombre al servidor.
+    private void SubmitPlayerName()
+    {
+        if (nameInput == null || string.IsNullOrWhiteSpace(nameInput.text)) return;
+
+        PlayerController[] players = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        foreach (PlayerController player in players)
+        {
+            if (!player.IsOwner) continue;
+
+            player.SetPlayerNameServerRpc(new FixedString32Bytes(nameInput.text.Trim()));
+            break;
+        }
     }
 
     public void Begin()
@@ -92,6 +115,28 @@ public class StartScript : NetworkBehaviour
         if (beginButton != null)
             beginButton.interactable = false;
 
+        // Cierra el panel y devuelve el cursor antes de cambiar de escena
+        CloseStartUiClientRpc();
+
+        // Cada partida empieza en 0 puntos. NO se toca durante los minijuegos.
+        if (NetworkManager.Singleton != null)
+        {
+            foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+            {
+                NetworkObject po = client.PlayerObject;
+                if (po == null || !po.CompareTag("Player"))
+                {
+                    continue;
+                }
+
+                PlayerController pc = po.GetComponentInParent<PlayerController>();
+                if (pc != null)
+                {
+                    pc.ResetPoints();
+                }
+            }
+        }
+
         if (nextMinigameLoader != null)
         {
             nextMinigameLoader.LoadRandomMinigame();
@@ -103,6 +148,24 @@ public class StartScript : NetworkBehaviour
         HideStartCanvas();
 
         // Cierra también la zona (si no, se queda el cursor suelto y el "T" roto).
+        ZonaPulsaT zona = FindFirstObjectByType<ZonaPulsaT>();
+        if (zona != null)
+        {
+            zona.ForceClose();
+        }
+        else
+        {
+            PlayerCamera.SetCursorVisible(false);
+        }
+    }
+
+    // Se ejecuta en el Host y en todos los clients al dar Begin.
+    [Rpc(SendTo.Everyone)]
+    private void CloseStartUiClientRpc()
+    {
+        HideStartCanvas();
+
+        // Cierra también la zona
         ZonaPulsaT zona = FindFirstObjectByType<ZonaPulsaT>();
         if (zona != null)
         {

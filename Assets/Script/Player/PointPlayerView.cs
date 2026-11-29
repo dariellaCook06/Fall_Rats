@@ -5,60 +5,64 @@ using UnityEngine.SceneManagement;
 
 public class PointPlayerView : NetworkBehaviour
 {
-    public static PointPlayerView Instance { get; private set; }
+    public static PointPlayerView Instance;
 
-    [Header("UI References")]
     public Canvas canvasPointPlayer;
     public TextMeshProUGUI countPointText;
-
-    [Header("Format")]
     public string prefix = "Puntos: ";
 
     private PlayerController localPlayer;
-    private bool isSubscribed;
 
     private void Awake()
     {
+        // Comprobamos si ya existe otra instancia
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
             return;
         }
 
+        // Guardamos la instancia y evitamos que se destruya al cambiar de escena
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
+        // Buscamos el Canvas si no está asignado
         if (canvasPointPlayer == null)
         {
             canvasPointPlayer = GetComponent<Canvas>();
         }
 
-        EnsureVisible();
-        RefreshUI(0);
+        // Mostramos el Canvas y reiniciamos los puntos
+        ShowCanvas();
+        UpdatePointsText(0);
     }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
+        // Nos suscribimos al cambio de escena y buscamos al jugador local
         SceneManager.sceneLoaded += OnSceneLoaded;
-        BindLocalPlayer();
+        ConnectToLocalPlayer();
     }
 
     public override void OnNetworkDespawn()
     {
         base.OnNetworkDespawn();
 
+        // Dejamos de escuchar el cambio de escena y desconectamos al jugador
         SceneManager.sceneLoaded -= OnSceneLoaded;
-        UnsubscribeFromPlayer();
-        RefreshUI(0);
+        DisconnectFromLocalPlayer();
+        UpdatePointsText(0);
     }
 
     private void OnDestroy()
     {
+        // Dejamos de escuchar el cambio de escena y desconectamos al jugador
         SceneManager.sceneLoaded -= OnSceneLoaded;
-        UnsubscribeFromPlayer();
+        DisconnectFromLocalPlayer();
 
+        // Reiniciamos la instancia si es este objeto
         if (Instance == this)
         {
             Instance = null;
@@ -67,102 +71,116 @@ public class PointPlayerView : NetworkBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        UnsubscribeFromPlayer();
-        EnsureVisible();
-        BindLocalPlayer();
+        // Mostramos el Canvas y volvemos a buscar al jugador local
+        ShowCanvas();
+        ConnectToLocalPlayer();
     }
 
     public void RegisterLocalPlayer(PlayerController controller)
     {
-        if (controller == null || !controller.IsOwner) return;
+        // Comprobamos que el jugador exista y sea el local
+        if (controller == null || !controller.IsOwner)
+        {
+            return;
+        }
 
-        UnsubscribeFromPlayer();
+        // Desconectamos al jugador anterior y guardamos el nuevo
+        DisconnectFromLocalPlayer();
         localPlayer = controller;
         localPlayer.points.OnValueChanged += OnPointsChanged;
-        isSubscribed = true;
 
-        EnsureVisible();
-        RefreshUI(localPlayer.points.Value);
+        // Mostramos el Canvas y actualizamos sus puntos
+        ShowCanvas();
+        UpdatePointsText(localPlayer.points.Value);
     }
 
     public void UnregisterLocalPlayer(PlayerController controller)
     {
+        // Comprobamos si el jugador es el que tenemos guardado
         if (controller != null && controller == localPlayer)
         {
-            UnsubscribeFromPlayer();
-            RefreshUI(0);
+            DisconnectFromLocalPlayer();
+            UpdatePointsText(0);
         }
     }
 
-    private void BindLocalPlayer()
+    private void ConnectToLocalPlayer()
     {
-        if (isSubscribed) return;
-
-        if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClient == null)
+        // Comprobamos si ya tenemos conectado al jugador local
+        if (localPlayer != null && localPlayer.IsOwner)
         {
-            RefreshUI(0);
+            UpdatePointsText(localPlayer.points.Value);
             return;
         }
 
+        // Comprobamos si existe el NetworkManager y el cliente local
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClient == null)
+        {
+            UpdatePointsText(0);
+            return;
+        }
+
+        // Buscamos el objeto del jugador local
         NetworkObject localPlayerObj = NetworkManager.Singleton.LocalClient.PlayerObject;
         if (localPlayerObj == null)
         {
-            RefreshUI(0);
+            UpdatePointsText(0);
             return;
         }
 
+        // Buscamos el controlador del jugador
         PlayerController controller = localPlayerObj.GetComponent<PlayerController>();
         if (controller == null)
         {
             controller = localPlayerObj.GetComponentInChildren<PlayerController>();
         }
 
+        // Comprobamos si hemos encontrado al jugador local
         if (controller != null && controller.IsOwner)
         {
             RegisterLocalPlayer(controller);
         }
         else
         {
-            RefreshUI(0);
+            UpdatePointsText(0);
         }
     }
 
-    private void UnsubscribeFromPlayer()
+    private void DisconnectFromLocalPlayer()
     {
-        if (isSubscribed && localPlayer != null)
+        // Dejamos de escuchar los cambios de puntos del jugador
+        if (localPlayer != null)
         {
             localPlayer.points.OnValueChanged -= OnPointsChanged;
+            localPlayer = null;
         }
-
-        localPlayer = null;
-        isSubscribed = false;
     }
 
     private void OnPointsChanged(int previousValue, int newValue)
     {
-        RefreshUI(newValue);
+        // Actualizamos el texto cuando cambian los puntos
+        UpdatePointsText(newValue);
     }
 
-    private void EnsureVisible()
+    private void ShowCanvas()
     {
-        if (canvasPointPlayer == null) return;
-
-        if (!canvasPointPlayer.gameObject.activeSelf)
+        // Comprobamos si tenemos el Canvas asignado
+        if (canvasPointPlayer == null)
         {
-            canvasPointPlayer.gameObject.SetActive(true);
+            return;
         }
 
-        if (!canvasPointPlayer.enabled)
-        {
-            canvasPointPlayer.enabled = true;
-        }
+        // Activamos el Canvas
+        canvasPointPlayer.gameObject.SetActive(true);
+        canvasPointPlayer.enabled = true;
     }
 
-    private void RefreshUI(int currentPoints)
+    private void UpdatePointsText(int currentPoints)
     {
+        // Actualizamos el texto con los puntos actuales
         if (countPointText != null)
         {
-            countPointText.text = $"{prefix}{currentPoints}";
+            countPointText.text = prefix + currentPoints;
         }
     }
 }

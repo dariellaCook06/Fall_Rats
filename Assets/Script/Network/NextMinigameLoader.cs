@@ -5,33 +5,107 @@ using UnityEngine.SceneManagement;
 
 public class NextMinigameLoader : MonoBehaviour
 {
-    [Header("Escenas de minijuegos")]
     public string[] minigameScenes =
     {
-        "FallAtrapaHuevos",
+        "FallAtrapaHuevo",
         "FallPlatform",
         "FallCarrera"
     };
 
+    public string rankingSceneName = "ShowRanking";
+    public string lobbySceneName = "Lobby";
+
+    private readonly List<string> playedScenes = new List<string>();
+
+    public void ResetCycle()
+    {
+        // Reiniciamos la lista de minijuegos jugados
+        playedScenes.Clear();
+    }
+
+    public void LoadLobby()
+    {
+        // Comprobamos si somos el servidor y podemos cambiar de escena
+        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.SceneManager == null)
+        {
+            return;
+        }
+
+        // Reiniciamos la lista de minijuegos jugados
+        playedScenes.Clear();
+
+        // Cargamos la escena del lobby
+        NetworkManager.Singleton.SceneManager.LoadScene(lobbySceneName, LoadSceneMode.Single);
+    }
+
     public void LoadRandomMinigame()
     {
-        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
+        // Comprobamos si somos el servidor y podemos cambiar de escena
+        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.SceneManager == null)
+        {
             return;
+        }
 
+        // Guardamos el nombre de la escena actual
         string currentScene = SceneManager.GetActiveScene().name;
-        List<string> options = new List<string>();
 
+        // Reiniciamos el ciclo si estamos en el ranking o en el lobby
+        if (currentScene == rankingSceneName || currentScene == lobbySceneName)
+        {
+            playedScenes.Clear();
+        }
+
+        // Guardamos el minijuego actual si todavía no está en la lista
+        if (IsMinigameScene(currentScene) && !playedScenes.Contains(currentScene))
+        {
+            playedScenes.Add(currentScene);
+        }
+
+        // Creamos una lista con los minijuegos que todavía no se han jugado
+        List<string> remaining = new List<string>();
         foreach (string scene in minigameScenes)
         {
-            if (!string.IsNullOrEmpty(scene) && scene != currentScene)
+            // Comprobamos que el nombre de la escena no esté vacío
+            if (string.IsNullOrWhiteSpace(scene))
             {
-                options.Add(scene);
+                continue;
+            }
+
+            // Añadimos los minijuegos que todavía no se han jugado y no son la escena actual
+            if (!playedScenes.Contains(scene) && scene != currentScene)
+            {
+                remaining.Add(scene);
             }
         }
 
-        if (options.Count == 0) return;
+        // Comprobamos si ya se han jugado todos los minijuegos
+        if (remaining.Count == 0)
+        {
+            // Reiniciamos el ciclo y cargamos la escena del ranking
+            playedScenes.Clear();
+            NetworkManager.Singleton.SceneManager.LoadScene(rankingSceneName, LoadSceneMode.Single);
+            return;
+        }
 
-        string nextScene = options[Random.Range(0, options.Count)];
+        // Elegimos un minijuego aleatorio de los que quedan
+        string nextScene = remaining[Random.Range(0, remaining.Count)];
+        playedScenes.Add(nextScene);
+
+        // Cargamos el siguiente minijuego
         NetworkManager.Singleton.SceneManager.LoadScene(nextScene, LoadSceneMode.Single);
+    }
+
+    private bool IsMinigameScene(string sceneName)
+    {
+        // Comprobamos si la escena pertenece a la lista de minijuegos
+        foreach (string scene in minigameScenes)
+        {
+            if (scene == sceneName)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

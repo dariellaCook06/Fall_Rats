@@ -16,71 +16,95 @@ public class EggSpawner : NetworkBehaviour
 
     private readonly List<NetworkObject> spawnedEggs = new List<NetworkObject>();
 
+    public void StopSpawning()
+    {
+        // Detenemos la aparición de huevos
+        StopAllCoroutines();
+    }
+
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
+        // Comprobamos si somos el servidor
         if (!IsServer)
         {
             return;
         }
 
+        // Iniciamos la aparición de huevos
         StartCoroutine(SpawnEggsRoutine());
     }
 
     public override void OnNetworkDespawn()
     {
+        // Detenemos las corrutinas
         StopAllCoroutines();
 
         base.OnNetworkDespawn();
 
+        // Comprobamos si somos el servidor
         if (!IsServer)
         {
             return;
         }
 
-        for (int i = 0; i < spawnedEggs.Count; i++)
+        // Recorremos los huevos que han aparecido
+        foreach (NetworkObject egg in spawnedEggs)
         {
-            NetworkObject egg = spawnedEggs[i];
+            // Comprobamos si el huevo existe y está en la partida
             if (egg != null && egg.IsSpawned)
             {
                 egg.Despawn(true);
             }
         }
 
+        // Limpiamos la lista de huevos
         spawnedEggs.Clear();
     }
 
     private IEnumerator SpawnEggsRoutine()
     {
+        // Comprobamos si tenemos el prefab del huevo
         if (eggPrefab == null)
         {
             yield break;
         }
 
+        // Repetimos la aparición según la cantidad indicada
         for (int i = 0; i < eggCount; i++)
         {
+            // Esperamos el tiempo indicado entre cada aparición
             yield return new WaitForSeconds(spawnInterval);
 
+            // Comprobamos si podemos seguir creando huevos
             if (!IsServer || eggPrefab == null)
             {
                 yield break;
             }
 
-            float randomX = Random.Range(-spawnAreaSize.x * 0.5f, spawnAreaSize.x * 0.5f);
-            float randomY = Random.Range(-spawnAreaSize.y * 0.5f, spawnAreaSize.y * 0.5f);
-            float randomZ = Random.Range(-spawnAreaSize.z * 0.5f, spawnAreaSize.z * 0.5f);
+            // Calculamos una posición aleatoria dentro del área
+            Vector3 randomOffset = new Vector3(
+                Random.Range(-spawnAreaSize.x * 0.5f, spawnAreaSize.x * 0.5f),
+                Random.Range(-spawnAreaSize.y * 0.5f, spawnAreaSize.y * 0.5f),
+                Random.Range(-spawnAreaSize.z * 0.5f, spawnAreaSize.z * 0.5f)
+            );
 
-            Vector3 spawnPos = transform.position + spawnCenter + new Vector3(randomX, randomY, randomZ);
+            // Calculamos la posición donde aparecerá el huevo
+            Vector3 spawnPos = transform.position + spawnCenter + randomOffset;
 
+            // Creamos el huevo y lo añadimos a la partida
             NetworkObject eggInstance = Instantiate(eggPrefab, spawnPos, Quaternion.identity);
             eggInstance.Spawn(true);
+
+            // Guardamos el huevo en la lista
             spawnedEggs.Add(eggInstance);
         }
     }
 
     private void OnDrawGizmosSelected()
     {
+        // Dibujamos el área donde aparecerán los huevos
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(transform.position + spawnCenter, spawnAreaSize);
     }

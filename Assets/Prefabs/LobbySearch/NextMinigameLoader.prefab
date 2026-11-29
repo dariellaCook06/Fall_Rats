@@ -45,6 +45,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NextMinigameLoader
   minigameScenes:
-  - FallAtrapaHuevos
+  - FallAtrapaHuevo
   - FallPlatform
   - FallCarrera

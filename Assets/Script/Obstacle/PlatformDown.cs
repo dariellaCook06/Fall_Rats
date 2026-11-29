@@ -3,19 +3,12 @@ using UnityEngine;
 
 public class PlatformDown : NetworkBehaviour
 {
-    [SerializeField] private float countdownSeconds = 4f;
+    public float disappearDelay = 0.6f;
 
-    [Header("Materiales")]
-    [SerializeField] private Material initialMaterial;
-    [SerializeField] private Material greenMaterial;
-    [SerializeField] private Material yellowMaterial;
-    [SerializeField] private Material redMaterial;
-
+    // Guardamos si la plataforma está activa y si está contando el tiempo
     private readonly NetworkVariable<bool> isActive = new NetworkVariable<bool>(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     private readonly NetworkVariable<bool> isCountingDown = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-
-    private readonly NetworkVariable<int> colorStage = new NetworkVariable<int>(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     private float timer;
     private Renderer rend;
@@ -23,6 +16,7 @@ public class PlatformDown : NetworkBehaviour
 
     private void Awake()
     {
+        // Buscamos el Renderer y el Collider de la plataforma
         rend = GetComponent<Renderer>();
         col = GetComponent<Collider>();
     }
@@ -30,24 +24,46 @@ public class PlatformDown : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
-        isActive.OnValueChanged += OnActiveChanged;
-        colorStage.OnValueChanged += OnColorStageChanged;
 
+        // Reiniciamos el tiempo
+        timer = 0f;
+
+        // Activamos la plataforma y detenemos la cuenta atrás en el servidor
+        if (IsServer)
+        {
+            isActive.Value = true;
+            isCountingDown.Value = false;
+        }
+
+        // Nos suscribimos al cambio de estado de la plataforma
+        isActive.OnValueChanged += OnActiveChanged;
         ApplyActive(isActive.Value);
-        ApplyColor(colorStage.Value);
     }
 
     public override void OnNetworkDespawn()
     {
         base.OnNetworkDespawn();
+
+        // Dejamos de escuchar los cambios de estado y reiniciamos el tiempo
         isActive.OnValueChanged -= OnActiveChanged;
-        colorStage.OnValueChanged -= OnColorStageChanged;
+        timer = 0f;
+
+        // Detenemos la cuenta atrás en el servidor
+        if (IsServer)
+        {
+            isCountingDown.Value = false;
+        }
     }
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (!isActive.Value || isCountingDown.Value) return;
+        // Comprobamos si la plataforma está activa y no está contando el tiempo
+        if (!isActive.Value || isCountingDown.Value)
+        {
+            return;
+        }
 
+        // Comprobamos si hemos tocado a un jugador
         if (collision.gameObject.GetComponentInParent<PlayerController>() != null)
         {
             StartCountdownServerRpc();
@@ -57,26 +73,29 @@ public class PlatformDown : NetworkBehaviour
     [ServerRpc(RequireOwnership = false)]
     private void StartCountdownServerRpc()
     {
-        if (!isActive.Value || isCountingDown.Value) return;
+        // Comprobamos si podemos iniciar la cuenta atrás
+        if (!isActive.Value || isCountingDown.Value)
+        {
+            return;
+        }
 
-        timer = countdownSeconds;
+        // Iniciamos el tiempo para desactivar la plataforma
+        timer = disappearDelay;
         isCountingDown.Value = true;
-        colorStage.Value = 0;
     }
 
     private void Update()
     {
-        if (!IsServer || !isCountingDown.Value || !isActive.Value) return;
+        // Comprobamos si somos el servidor y la cuenta atrás está activa
+        if (!IsServer || !isCountingDown.Value || !isActive.Value)
+        {
+            return;
+        }
 
+        // Actualizamos el tiempo restante
         timer -= Time.deltaTime;
 
-        int newStage = 0;
-        if (timer <= countdownSeconds * 0.33f) newStage = 2;
-        else if (timer <= countdownSeconds * 0.66f) newStage = 1;
-
-        if (newStage != colorStage.Value)
-            colorStage.Value = newStage;
-
+        // Desactivamos la plataforma cuando termina el tiempo
         if (timer <= 0f)
         {
             isCountingDown.Value = false;
@@ -86,43 +105,22 @@ public class PlatformDown : NetworkBehaviour
 
     private void OnActiveChanged(bool previousValue, bool newValue)
     {
+        // Actualizamos el estado de la plataforma
         ApplyActive(newValue);
-    }
-
-    private void OnColorStageChanged(int previousValue, int newValue)
-    {
-        ApplyColor(newValue);
     }
 
     private void ApplyActive(bool active)
     {
-        if (rend != null) rend.enabled = active;
-        if (col != null) col.enabled = active;
-    }
+        // Activamos o desactivamos el Renderer
+        if (rend != null)
+        {
+            rend.enabled = active;
+        }
 
-    private void ApplyColor(int stage)
-    {
-        if (rend == null) return;
-
-        if (stage < 0)
+        // Activamos o desactivamos el Collider
+        if (col != null)
         {
-            if (initialMaterial != null)
-                rend.sharedMaterial = initialMaterial;
-        }
-        else if (stage == 0)
-        {
-            if (greenMaterial != null)
-                rend.sharedMaterial = greenMaterial;
-        }
-        else if (stage == 1)
-        {
-            if (yellowMaterial != null)
-                rend.sharedMaterial = yellowMaterial;
-        }
-        else
-        {
-            if (redMaterial != null)
-                rend.sharedMaterial = redMaterial;
+            col.enabled = active;
         }
     }
 }
