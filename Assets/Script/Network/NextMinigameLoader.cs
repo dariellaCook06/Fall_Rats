@@ -15,7 +15,32 @@ public class NextMinigameLoader : MonoBehaviour
     public string rankingSceneName = "ShowRanking";
     public string lobbySceneName = "Lobby";
 
-    private readonly List<string> playedScenes = new List<string>();
+    // Guardamos los minijuegos jugados para mantener la lista entre cambios de escena
+    private static readonly List<string> playedScenes = new List<string>();
+
+    // Evitamos que se soliciten varias cargas de escena seguidas
+    private static bool isTransitioning;
+    private static float lastLoadTime = -999f;
+    private const float TransitionTimeout = 10f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void InitStatics()
+    {
+        // Reiniciamos los valores al iniciar el juego
+        playedScenes.Clear();
+        isTransitioning = false;
+        lastLoadTime = -999f;
+
+        // Nos suscribimos al evento de carga de escenas
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        // Indicamos que el cambio de escena ha terminado
+        isTransitioning = false;
+    }
 
     public void ResetCycle()
     {
@@ -25,23 +50,27 @@ public class NextMinigameLoader : MonoBehaviour
 
     public void LoadLobby()
     {
-        // Comprobamos si somos el servidor y podemos cambiar de escena
-        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.SceneManager == null)
+        // Comprobamos si podemos cambiar de escena
+        if (!CanChangeScene())
         {
             return;
         }
 
-        // Reiniciamos la lista de minijuegos jugados
+        // Reiniciamos la lista y cargamos el lobby
         playedScenes.Clear();
-
-        // Cargamos la escena del lobby
-        NetworkManager.Singleton.SceneManager.LoadScene(lobbySceneName, LoadSceneMode.Single);
+        Load(lobbySceneName);
     }
 
     public void LoadRandomMinigame()
     {
-        // Comprobamos si somos el servidor y podemos cambiar de escena
-        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.SceneManager == null)
+        // Comprobamos si podemos cambiar de escena
+        if (!CanChangeScene())
+        {
+            return;
+        }
+
+        // Evitamos solicitar otra carga si ya hay una en curso
+        if (isTransitioning && Time.unscaledTime - lastLoadTime < TransitionTimeout)
         {
             return;
         }
@@ -81,9 +110,9 @@ public class NextMinigameLoader : MonoBehaviour
         // Comprobamos si ya se han jugado todos los minijuegos
         if (remaining.Count == 0)
         {
-            // Reiniciamos el ciclo y cargamos la escena del ranking
+            // Reiniciamos el ciclo y cargamos el ranking
             playedScenes.Clear();
-            NetworkManager.Singleton.SceneManager.LoadScene(rankingSceneName, LoadSceneMode.Single);
+            Load(rankingSceneName);
             return;
         }
 
@@ -92,7 +121,25 @@ public class NextMinigameLoader : MonoBehaviour
         playedScenes.Add(nextScene);
 
         // Cargamos el siguiente minijuego
-        NetworkManager.Singleton.SceneManager.LoadScene(nextScene, LoadSceneMode.Single);
+        Load(nextScene);
+    }
+
+    private bool CanChangeScene()
+    {
+        // Comprobamos si existe el NetworkManager, somos el servidor y tenemos el gestor de escenas
+        return NetworkManager.Singleton != null
+            && NetworkManager.Singleton.IsServer
+            && NetworkManager.Singleton.SceneManager != null;
+    }
+
+    private void Load(string sceneName)
+    {
+        // Indicamos que empieza el cambio de escena y guardamos el tiempo
+        isTransitioning = true;
+        lastLoadTime = Time.unscaledTime;
+
+        // Cargamos la escena indicada
+        NetworkManager.Singleton.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
     }
 
     private bool IsMinigameScene(string sceneName)

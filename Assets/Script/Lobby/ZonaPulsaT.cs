@@ -27,8 +27,14 @@ public class ZonaPulsaT : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (promptCanvas != null && promptCanvas.activeSelf && Camera.main != null)
-            promptCanvas.transform.rotation = Camera.main.transform.rotation;
+        Transform jugador = PlayerCamera.LocalTarget;
+
+        if (promptCanvas != null && promptCanvas.activeSelf && jugador != null)
+        {
+            Vector3 punto = jugador.position + Vector3.up * 1.5f;
+
+            promptCanvas.transform.LookAt(2f * promptCanvas.transform.position - punto);
+        }
     }
 
     private void Update()

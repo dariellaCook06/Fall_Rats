@@ -34,6 +34,10 @@ public class PlayerCamera : NetworkBehaviour
     private static PlayerCamera localInstance;
     private bool cursorFree;
 
+    // Guardamos el jugador local. Así el cartel "Pulsa T" puede mirar siempre al jugador
+    // y no a una cámara estática de la escena que también tenga el tag MainCamera.
+    public static Transform LocalTarget { get; private set; }
+
     public static void SetCursorVisible(bool visible)
     {
         if (localInstance == null)
@@ -83,6 +87,9 @@ public class PlayerCamera : NetworkBehaviour
             target = transform.root;
         }
 
+        // Guardamos al jugador para que el cartel se oriente hacia él
+        LocalTarget = target;
+
         yaw = target.eulerAngles.y;
         currentDesiredPos = transform.position;
 
@@ -97,6 +104,12 @@ public class PlayerCamera : NetworkBehaviour
         {
             SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             localInstance = null;
+
+            // Limpiamos la referencia para no mirar a un jugador viejo tras cambiar de escena
+            if (LocalTarget == target)
+            {
+                LocalTarget = null;
+            }
         }
 
         Cursor.lockState = CursorLockMode.None;

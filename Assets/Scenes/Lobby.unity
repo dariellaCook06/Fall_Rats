@@ -2934,7 +2934,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZonaPulsaT
   promptCanvas: {fileID: 1360589502}
   startCanvas: {fileID: 4091764794754461139}
-  startScript: {fileID: 0}
+  startScript: {fileID: 4091764794754461138}
 --- !u!1 &1360589502 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8619390891331118965, guid: 5dbc723ed86bc09479d6839a0d70ba02, type: 3}
@@ -4484,6 +4484,56 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2074983619}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2043987751
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2043987753}
+  - component: {fileID: 2043987752}
+  m_Layer: 0
+  m_Name: NextMinigameLoader
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2043987752
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2043987751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c219a067457a5e468417367408e6b27, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NextMinigameLoader
+  minigameScenes:
+  - FallAtrapaHuevo
+  - FallPlatform
+  - FallCarrera
+  rankingSceneName: ShowRanking
+  lobbySceneName: Lobby
+--- !u!4 &2043987753
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2043987751}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1228.3354, y: 746.2105, z: 796.2025}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2074983615
 GameObject:
   m_ObjectHideFlags: 0
@@ -5286,3 +5336,4 @@ SceneRoots:
   - {fileID: 4091764794754461137}
   - {fileID: 1956474944}
   - {fileID: 593437259}
+  - {fileID: 2043987753}
