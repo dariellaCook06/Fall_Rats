@@ -42289,9 +42289,9 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 720210065}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!114 &720463653 stripped
+--- !u!114 &720463655 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1598456345906205503, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+  m_CorrespondingSourceObject: {fileID: 2486565724949920771, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
   m_PrefabInstance: {fileID: 1298745823564752241}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -59863,6 +59863,11 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 1749093139389673182, guid: 9572b730f0d101a4aaa5427b70443730, type: 3}
   m_PrefabInstance: {fileID: 995915686}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &995979745 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3286293010417176627, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+  m_PrefabInstance: {fileID: 1298745823564752241}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &997228134
 PrefabInstance:
@@ -136889,6 +136894,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1693004773485677019, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1693004773485677019, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1818464335
+      objectReference: {fileID: 0}
+    - target: {fileID: 2486565724949920771, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: lostPoint
+      value: 
+      objectReference: {fileID: 995979745}
     - target: {fileID: 3286293010417176627, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: m_LocalPosition.x
       value: -30.95
@@ -136904,8 +136921,12 @@ PrefabInstance:
     - target: {fileID: 3621241747675934492, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: teleportLost
       value: 
-      objectReference: {fileID: 720463653}
+      objectReference: {fileID: 720463655}
     - target: {fileID: 3621241747675934492, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: nextMinigameLoader
+      value: 
+      objectReference: {fileID: 429701505}
+    - target: {fileID: 3763365379973590321, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: nextMinigameLoader
       value: 
       objectReference: {fileID: 429701505}
@@ -136916,6 +136937,30 @@ PrefabInstance:
     - target: {fileID: 7156722733018598821, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: m_IsTrigger
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7158821001963743369, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 43.322247
+      objectReference: {fileID: 0}
+    - target: {fileID: 7158821001963743369, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.8946686
+      objectReference: {fileID: 0}
+    - target: {fileID: 7158821001963743369, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 41.023537
+      objectReference: {fileID: 0}
+    - target: {fileID: 7158821001963743369, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -35.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7158821001963743369, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.04
+      objectReference: {fileID: 0}
+    - target: {fileID: 7158821001963743369, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -20.1
       objectReference: {fileID: 0}
     - target: {fileID: 8217981430819606205, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: m_LocalPosition.x
@@ -136930,7 +136975,8 @@ PrefabInstance:
       value: -44.42
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 1435972917646097431, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
