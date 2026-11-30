@@ -14,6 +14,7 @@ public class ZonePoint : NetworkBehaviour
 
     private void Awake()
     {
+        // Buscamos el TeleportLost en la escena si no está asignado
         if (teleportLost == null)
         {
             teleportLost = FindFirstObjectByType<TeleportLost>();
@@ -24,6 +25,7 @@ public class ZonePoint : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
+        // Reiniciamos el estado de la ronda al spawnear en red
         roundFinished = false;
         aliveClients.Clear();
 
@@ -32,6 +34,7 @@ public class ZonePoint : NetworkBehaviour
             return;
         }
 
+        // Guardamos los clientes conectados que tienen objeto de jugador
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
             if (client.PlayerObject != null && client.PlayerObject.CompareTag("Player"))
@@ -45,6 +48,7 @@ public class ZonePoint : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
+        // Limpiamos corrutinas y listas al salir de red
         StopAllCoroutines();
         aliveClients.Clear();
         roundFinished = true;
@@ -52,12 +56,13 @@ public class ZonePoint : NetworkBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
+        // Comprobamos en el servidor que la ronda siga activa
         if (!IsServer || !IsSpawned || roundFinished)
         {
             return;
         }
 
-        // Buscamos el PlayerController tanto en el collider como en sus padres
+        // Buscamos el PlayerController en el objeto o en sus padres
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (player == null || !player.CompareTag("Player"))
         {
@@ -66,33 +71,27 @@ public class ZonePoint : NetworkBehaviour
 
         ulong clientId = player.OwnerClientId;
 
-        // --- CAMBIO CLAVE: Teletransportamos SIEMPRE que toque la zona,
-        // sin depender de si el jugador estaba en aliveClients ---
+        // Teletransportamos siempre al jugador a la zona de eliminados
         if (teleportLost != null)
         {
             teleportLost.SendPlayerToLost(player);
         }
 
-        // Ahora verificamos si el jugador sigue en la lista de vivos
+        // Comprobamos si seguía vivo para sumar puntos y actualizar supervivientes
         if (!aliveClients.Remove(clientId))
         {
             return;
         }
 
-        // Calculamos cuántos jugadores quedan
         int survivorsLeft = aliveClients.Count;
-
-        // Calculamos la posición y los puntos del jugador
         int place = survivorsLeft + 1;
         int pts = survivorsLeft == 0 ? 8 : GetPointsForPosition(place);
 
-        // Añadimos los puntos al jugador
         player.AddPoints(pts);
+        PlayerEliminatedClientRpc(clientId, place, pts);
 
-        // Comprobamos si queda un solo jugador o ninguno
         if (survivorsLeft == 1)
         {
-            // Damos los puntos al último jugador que queda
             GiveFirstPlace(aliveClients[0]);
             StartCoroutine(NextRoundRoutine());
         }
@@ -104,20 +103,17 @@ public class ZonePoint : NetworkBehaviour
 
     private void GiveFirstPlace(ulong winnerId)
     {
-        // Comprobamos si existe el NetworkManager
         if (NetworkManager.Singleton == null)
         {
             return;
         }
 
-        // Buscamos al jugador que ha ganado
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(winnerId, out var client) &&
             client.PlayerObject != null)
         {
             PlayerController winner = client.PlayerObject.GetComponentInParent<PlayerController>();
             if (winner != null)
             {
-                // Añadimos los puntos del primer puesto
                 winner.AddPoints(8);
             }
         }
@@ -125,34 +121,17 @@ public class ZonePoint : NetworkBehaviour
 
     private int GetPointsForPosition(int position)
     {
-        // Indicamos los puntos según la posición
-        if (position == 1)
-        {
-            return 8;
-        }
-
-        if (position == 2)
-        {
-            return 6;
-        }
-
-        if (position == 3)
-        {
-            return 4;
-        }
-
+        if (position == 1) return 8;
+        if (position == 2) return 6;
+        if (position == 3) return 4;
         return 2;
     }
 
     private IEnumerator NextRoundRoutine()
     {
-        // Indicamos que la ronda ha terminado
         roundFinished = true;
-
-        // Esperamos antes de cargar el siguiente minijuego
         yield return new WaitForSeconds(delayBeforeNextScene);
 
-        // Si hay desempate nos venimos aqui
         if (nextMinigameLoader != null)
         {
             if (NextMinigameLoader.IsTieBreak())
@@ -160,5 +139,12 @@ public class ZonePoint : NetworkBehaviour
             else
                 nextMinigameLoader.LoadRandomMinigame();
         }
+    }
+
+    [ClientRpc]
+    private void PlayerEliminatedClientRpc(ulong clientId, int place, int pts)
+    {
+        // Avisamos en consola en las simulaciones de red
+        Debug.Log($"Jugador {clientId} eliminado (puesto {place}, +{pts} pts)");
     }
 }
