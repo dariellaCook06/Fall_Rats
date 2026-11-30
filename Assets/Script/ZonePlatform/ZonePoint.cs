@@ -1,31 +1,25 @@
 using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 public class ZonePoint : NetworkBehaviour
 {
+    [Header("Destino donde se teletransporta al jugador")]
+    public Transform targetPoint;
+
+    [Header("Ronda y puntos")]
     public NextMinigameLoader nextMinigameLoader;
-    public TeleportLost teleportLost;
     public float delayBeforeNextScene = 3f;
 
-    private List<ulong> aliveClients = new List<ulong>();
+    private readonly List<ulong> aliveClients = new List<ulong>();
     private bool roundFinished = false;
-
-    private void Awake()
-    {
-        // Buscamos el TeleportLost en la escena si no está asignado
-        if (teleportLost == null)
-        {
-            teleportLost = FindFirstObjectByType<TeleportLost>();
-        }
-    }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
-        // Reiniciamos el estado de la ronda al spawnear en red
         roundFinished = false;
         aliveClients.Clear();
 
@@ -34,7 +28,7 @@ public class ZonePoint : NetworkBehaviour
             return;
         }
 
-        // Guardamos los clientes conectados que tienen objeto de jugador
+        // Registramos los clientes conectados que tienen objeto de jugador
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
             if (client.PlayerObject != null && client.PlayerObject.CompareTag("Player"))
@@ -48,7 +42,6 @@ public class ZonePoint : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Limpiamos corrutinas y listas al salir de red
         StopAllCoroutines();
         aliveClients.Clear();
         roundFinished = true;
@@ -56,13 +49,12 @@ public class ZonePoint : NetworkBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        // Comprobamos en el servidor que la ronda siga activa
+        // Solo el servidor valida eliminaciones, puntos y teletransporte
         if (!IsServer || !IsSpawned || roundFinished)
         {
             return;
         }
 
-        // Buscamos el PlayerController en el objeto o en sus padres
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (player == null || !player.CompareTag("Player"))
         {
@@ -71,13 +63,10 @@ public class ZonePoint : NetworkBehaviour
 
         ulong clientId = player.OwnerClientId;
 
-        // Teletransportamos siempre al jugador a la zona de eliminados
-        if (teleportLost != null)
-        {
-            teleportLost.SendPlayerToLost(player);
-        }
+        // Teletransportamos siempre al jugador a la zona destino
+        TeleportPlayerToTarget(player);
 
-        // Comprobamos si seguía vivo para sumar puntos y actualizar supervivientes
+        // Si ya no estaba en la lista de vivos, no sumamos puntos otra vez
         if (!aliveClients.Remove(clientId))
         {
             return;
@@ -98,6 +87,49 @@ public class ZonePoint : NetworkBehaviour
         else if (survivorsLeft == 0)
         {
             StartCoroutine(NextRoundRoutine());
+        }
+    }
+
+    private void TeleportPlayerToTarget(PlayerController player)
+    {
+        if (targetPoint == null)
+        {
+            return;
+        }
+
+        Vector3 destinoPos = targetPoint.position;
+        Quaternion destinoRot = targetPoint.rotation;
+
+        CharacterController cc = player.GetComponent<CharacterController>();
+        if (cc != null)
+        {
+            cc.enabled = false;
+        }
+
+        Rigidbody rb = player.GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        NetworkTransform netTransform = player.GetComponent<NetworkTransform>();
+        if (netTransform != null)
+        {
+            netTransform.Teleport(destinoPos, destinoRot, player.transform.localScale);
+        }
+        else
+        {
+            player.transform.SetPositionAndRotation(destinoPos, destinoRot);
+            if (rb != null)
+            {
+                rb.position = destinoPos;
+            }
+        }
+
+        if (cc != null)
+        {
+            cc.enabled = true;
         }
     }
 
@@ -144,7 +176,6 @@ public class ZonePoint : NetworkBehaviour
     [ClientRpc]
     private void PlayerEliminatedClientRpc(ulong clientId, int place, int pts)
     {
-        // Avisamos en consola en las simulaciones de red
         Debug.Log($"Jugador {clientId} eliminado (puesto {place}, +{pts} pts)");
     }
 }

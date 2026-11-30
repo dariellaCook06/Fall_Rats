@@ -42289,17 +42289,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 720210065}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!114 &720463655 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2486565724949920771, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
-  m_PrefabInstance: {fileID: 1298745823564752241}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bc4504dd3c6f98547832d5612c793376, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TeleportLost
 --- !u!1001 &722074788
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -136921,11 +136910,15 @@ PrefabInstance:
     - target: {fileID: 3621241747675934492, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: teleportLost
       value: 
-      objectReference: {fileID: 720463655}
+      objectReference: {fileID: 0}
     - target: {fileID: 3621241747675934492, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: nextMinigameLoader
       value: 
       objectReference: {fileID: 429701505}
+    - target: {fileID: 3763365379973590321, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+      propertyPath: targetPoint
+      value: 
+      objectReference: {fileID: 995979745}
     - target: {fileID: 3763365379973590321, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
       propertyPath: nextMinigameLoader
       value: 
@@ -136977,6 +136970,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 1435972917646097431, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
+    - {fileID: 382866481104181680, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 94525dc71cccf8942920f36d7ab87205, type: 3}
