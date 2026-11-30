@@ -6,10 +6,8 @@ using UnityEngine;
 
 public class ZonePoint : NetworkBehaviour
 {
-    [Header("Destino donde se teletransporta al jugador")]
+    [Header("Destino y ronda")]
     public Transform targetPoint;
-
-    [Header("Ronda y puntos")]
     public NextMinigameLoader nextMinigameLoader;
     public float delayBeforeNextScene = 3f;
 
@@ -19,16 +17,11 @@ public class ZonePoint : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
-
         roundFinished = false;
         aliveClients.Clear();
 
-        if (!IsServer || NetworkManager.Singleton == null)
-        {
-            return;
-        }
+        if (!IsServer || NetworkManager.Singleton == null) return;
 
-        // Registramos los clientes conectados que tienen objeto de jugador
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
             if (client.PlayerObject != null && client.PlayerObject.CompareTag("Player"))
@@ -41,7 +34,6 @@ public class ZonePoint : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         base.OnNetworkDespawn();
-
         StopAllCoroutines();
         aliveClients.Clear();
         roundFinished = true;
@@ -49,28 +41,15 @@ public class ZonePoint : NetworkBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        // Solo el servidor valida eliminaciones, puntos y teletransporte
-        if (!IsServer || !IsSpawned || roundFinished)
-        {
-            return;
-        }
+        if (!IsServer || !IsSpawned || roundFinished) return;
 
         PlayerController player = other.GetComponentInParent<PlayerController>();
-        if (player == null || !player.CompareTag("Player"))
-        {
-            return;
-        }
+        if (player == null || !player.CompareTag("Player")) return;
+
+        TeleportToTarget(player);
 
         ulong clientId = player.OwnerClientId;
-
-        // Teletransportamos siempre al jugador a la zona destino
-        TeleportPlayerToTarget(player);
-
-        // Si ya no estaba en la lista de vivos, no sumamos puntos otra vez
-        if (!aliveClients.Remove(clientId))
-        {
-            return;
-        }
+        if (!aliveClients.Remove(clientId)) return;
 
         int survivorsLeft = aliveClients.Count;
         int place = survivorsLeft + 1;
@@ -90,21 +69,15 @@ public class ZonePoint : NetworkBehaviour
         }
     }
 
-    private void TeleportPlayerToTarget(PlayerController player)
+    private void TeleportToTarget(PlayerController player)
     {
-        if (targetPoint == null)
-        {
-            return;
-        }
+        if (targetPoint == null) return;
 
-        Vector3 destinoPos = targetPoint.position;
-        Quaternion destinoRot = targetPoint.rotation;
+        Vector3 pos = targetPoint.position;
+        Quaternion rot = targetPoint.rotation;
 
         CharacterController cc = player.GetComponent<CharacterController>();
-        if (cc != null)
-        {
-            cc.enabled = false;
-        }
+        if (cc != null) cc.enabled = false;
 
         Rigidbody rb = player.GetComponent<Rigidbody>();
         if (rb != null && !rb.isKinematic)
@@ -116,38 +89,26 @@ public class ZonePoint : NetworkBehaviour
         NetworkTransform netTransform = player.GetComponent<NetworkTransform>();
         if (netTransform != null)
         {
-            netTransform.Teleport(destinoPos, destinoRot, player.transform.localScale);
+            netTransform.Teleport(pos, rot, player.transform.localScale);
         }
         else
         {
-            player.transform.SetPositionAndRotation(destinoPos, destinoRot);
-            if (rb != null)
-            {
-                rb.position = destinoPos;
-            }
+            player.transform.SetPositionAndRotation(pos, rot);
+            if (rb != null) rb.position = pos;
         }
 
-        if (cc != null)
-        {
-            cc.enabled = true;
-        }
+        if (cc != null) cc.enabled = true;
     }
 
     private void GiveFirstPlace(ulong winnerId)
     {
-        if (NetworkManager.Singleton == null)
-        {
-            return;
-        }
+        if (NetworkManager.Singleton == null) return;
 
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(winnerId, out var client) &&
             client.PlayerObject != null)
         {
             PlayerController winner = client.PlayerObject.GetComponentInParent<PlayerController>();
-            if (winner != null)
-            {
-                winner.AddPoints(8);
-            }
+            if (winner != null) winner.AddPoints(8);
         }
     }
 
@@ -164,13 +125,12 @@ public class ZonePoint : NetworkBehaviour
         roundFinished = true;
         yield return new WaitForSeconds(delayBeforeNextScene);
 
-        if (nextMinigameLoader != null)
-        {
-            if (NextMinigameLoader.IsTieBreak())
-                nextMinigameLoader.LoadRanking();
-            else
-                nextMinigameLoader.LoadRandomMinigame();
-        }
+        if (nextMinigameLoader == null) yield break;
+
+        if (NextMinigameLoader.IsTieBreak())
+            nextMinigameLoader.LoadRanking();
+        else
+            nextMinigameLoader.LoadRandomMinigame();
     }
 
     [ClientRpc]
