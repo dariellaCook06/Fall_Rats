@@ -158,10 +158,13 @@ public class ZonePoint : NetworkBehaviour
         // Esperamos antes de cargar el siguiente minijuego
         yield return new WaitForSeconds(delayBeforeNextScene);
 
-        // Cargamos un minijuego aleatorio
+        // Si hay desempate nos venimos aqui
         if (nextMinigameLoader != null)
         {
-            nextMinigameLoader.LoadRandomMinigame();
+            if (NextMinigameLoader.IsTieBreak())
+                nextMinigameLoader.LoadRanking();
+            else
+                nextMinigameLoader.LoadRandomMinigame();
         }
     }
 }

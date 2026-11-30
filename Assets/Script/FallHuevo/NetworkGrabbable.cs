@@ -1,15 +1,19 @@
-
 using Unity.Netcode;
 using UnityEngine;
 
+[RequireComponent(typeof(Rigidbody), typeof(NetworkObject))]
 public class NetworkGrabbable : NetworkBehaviour
 {
-    [Header("AJUSTES AL AGARRAR Y LANZAR")]
+    [Header("Ajustes de agarre y lanzamiento")]
     public Vector3 holdLocalPosition = new Vector3(0f, 0f, 1f);
     public float throwForwardForce = 12f;
     public float throwUpwardForce = 3f;
 
-    public NetworkVariable<bool> isGrabbed = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<bool> isGrabbed = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
 
     private Rigidbody rb;
     private NetworkObject netObj;
@@ -18,44 +22,99 @@ public class NetworkGrabbable : NetworkBehaviour
 
     private void Awake()
     {
-        // Buscamos los componentes del objeto
+        // Guardamos los componentes del objeto
         rb = GetComponent<Rigidbody>();
         netObj = GetComponent<NetworkObject>();
+
+        // Guardamos los colliders del objeto y sus hijos
         grabbableColliders = GetComponentsInChildren<Collider>(true);
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        // Indicamos cuándo cambia el estado de agarre
+        isGrabbed.OnValueChanged += OnGrabbedChanged;
+
+        // Actualizamos el estado del objeto
+        ApplyGrabbedState(isGrabbed.Value);
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        base.OnNetworkDespawn();
+
+        // Dejamos de comprobar los cambios de agarre
+        isGrabbed.OnValueChanged -= OnGrabbedChanged;
+
+        // Restauramos las colisiones
+        SetIgnorePlayerCollisions(null, false);
+    }
+
+    private void OnGrabbedChanged(bool previousValue, bool newValue)
+    {
+        // Actualizamos el estado del objeto
+        ApplyGrabbedState(newValue);
+    }
+
+    private void ApplyGrabbedState(bool grabbed)
+    {
+        // Comprobamos si tiene Rigidbody
+        if (rb == null) return;
+
+        // Activamos o desactivamos la física
+        rb.isKinematic = grabbed;
+
+        if (grabbed)
+        {
+            // Reiniciamos las velocidades del objeto
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            // Comprobamos si somos un cliente
+            if (!IsServer)
+            {
+                // Colocamos el objeto en la posición del jugador
+                transform.localPosition = holdLocalPosition;
+                transform.localRotation = Quaternion.identity;
+            }
+        }
     }
 
     public bool TryGrabByServer(NetworkObject playerNetObj)
     {
-        // Comprobamos si podemos recoger el objeto
+        // Comprobamos si podemos agarrar el objeto
         if (!IsServer || isGrabbed.Value || playerNetObj == null || netObj == null)
-        {
             return false;
-        }
 
-        // Asignamos el objeto al jugador
+        // Transferimos la propiedad al jugador
         netObj.ChangeOwnership(playerNetObj.OwnerClientId);
-        isGrabbed.Value = true;
 
-        // Detenemos el movimiento del objeto
+        // Desactivamos la física antes de agarrarlo
         rb.isKinematic = true;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
-        // Colocamos el objeto como hijo del jugador
+        // Comprobamos si podemos unir el objeto al jugador
         if (!netObj.TrySetParent(playerNetObj, false))
         {
-            isGrabbed.Value = false;
+            // Restauramos la física si falla
             rb.isKinematic = false;
             netObj.RemoveOwnership();
             return false;
         }
 
-        // Indicamos la posición y rotación del objeto al recogerlo
+        // Colocamos el objeto en la posición indicada
         transform.localPosition = holdLocalPosition;
         transform.localRotation = Quaternion.identity;
 
-        // Ignoramos las colisiones entre el objeto y el jugador
+        // Indicamos que el objeto está agarrado
+        isGrabbed.Value = true;
+
+        // Evitamos las colisiones con el jugador
         SetIgnorePlayerCollisions(playerNetObj.gameObject, true);
+
         return true;
     }
 
@@ -63,65 +122,57 @@ public class NetworkGrabbable : NetworkBehaviour
     {
         // Comprobamos si podemos lanzar el objeto
         if (!IsServer || !isGrabbed.Value || netObj == null)
-        {
             return;
-        }
 
-        // Soltamos el objeto del jugador
-        isGrabbed.Value = false;
+        // Quitamos el objeto del jugador
         netObj.TryRemoveParent();
+        isGrabbed.Value = false;
 
-        // Activamos la física y reiniciamos su movimiento
+        // Activamos la física y reiniciamos las velocidades
         rb.isKinematic = false;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
-        // Calculamos la dirección y la fuerza del lanzamiento
+        // Calculamos la dirección del lanzamiento
         Vector3 dir = forwardDir.sqrMagnitude > 0.001f ? forwardDir.normalized : transform.forward;
+
+        // Aplicamos la fuerza del lanzamiento
         Vector3 impulse = (dir * throwForwardForce) + (Vector3.up * throwUpwardForce);
         rb.AddForce(impulse, ForceMode.Impulse);
 
-        // Activamos de nuevo las colisiones con el jugador
+        // Restauramos las colisiones y la propiedad del objeto
         SetIgnorePlayerCollisions(null, false);
         netObj.RemoveOwnership();
     }
 
     private void SetIgnorePlayerCollisions(GameObject playerObj, bool ignore)
     {
-        // Guardamos los colliders del jugador al recoger el objeto
+        // Guardamos los colliders del jugador
         if (ignore && playerObj != null)
         {
             ignoredPlayerColliders = playerObj.GetComponentsInChildren<Collider>(true);
         }
 
-        // Comprobamos si tenemos colliders para ignorar
+        // Comprobamos si tenemos colliders guardados
         if (ignoredPlayerColliders == null || grabbableColliders == null)
-        {
             return;
-        }
 
         // Recorremos los colliders del objeto
-        foreach (Collider eggCol in grabbableColliders)
+        foreach (Collider myCol in grabbableColliders)
         {
-            if (eggCol == null)
-            {
-                continue;
-            }
+            if (myCol == null) continue;
 
             // Recorremos los colliders del jugador
             foreach (Collider playerCol in ignoredPlayerColliders)
             {
-                if (playerCol == null)
-                {
-                    continue;
-                }
+                if (playerCol == null) continue;
 
-                // Indicamos si queremos ignorar la colisión
-                Physics.IgnoreCollision(eggCol, playerCol, ignore);
+                // Activamos o desactivamos la colisión
+                Physics.IgnoreCollision(myCol, playerCol, ignore);
             }
         }
 
-        // Limpiamos la lista al volver a activar las colisiones
+        // Limpiamos la lista de colliders del jugador
         if (!ignore)
         {
             ignoredPlayerColliders = null;
