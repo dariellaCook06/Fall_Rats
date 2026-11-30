@@ -457,7 +457,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4590478936309966381}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -825,6 +825,7 @@ MonoBehaviour:
   duration: 3
   radius: 5
   pushForce: 8
+  shoutVisual: {fileID: 0}
 --- !u!114 &3031974903408950857
 MonoBehaviour:
   m_ObjectHideFlags: 0
