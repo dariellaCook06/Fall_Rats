@@ -11549,7 +11549,7 @@ MonoBehaviour:
   extraSpeed: 6
   buffDuration: 20
   triggerCube: {fileID: 1583915620}
-  visualObject: {fileID: 1000565902}
+  visualObject: {fileID: 1583915618}
 --- !u!1001 &1023918153
 PrefabInstance:
   m_ObjectHideFlags: 0
