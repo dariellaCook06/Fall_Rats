@@ -71,7 +71,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 7330a28e56cf0c74ba246804202192f4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -231,7 +231,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkGrabbable
   ShowTopMostFoldoutHeaderGroup: 1
-  promptWorldCanvas: {fileID: 0}
   holdLocalPosition: {x: 0, y: 0, z: 1}
   throwForwardForce: 12
   throwUpwardForce: 3
