@@ -14,7 +14,6 @@ public class ZonePoint : NetworkBehaviour
 
     private void Awake()
     {
-        // Buscamos el objeto que teletransporta a los jugadores eliminados
         if (teleportLost == null)
         {
             teleportLost = FindFirstObjectByType<TeleportLost>();
@@ -25,17 +24,14 @@ public class ZonePoint : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        // Reiniciamos los datos de la ronda
         roundFinished = false;
         aliveClients.Clear();
 
-        // Comprobamos si somos el servidor
         if (!IsServer || NetworkManager.Singleton == null)
         {
             return;
         }
 
-        // Guardamos los jugadores que siguen en la partida
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
             if (client.PlayerObject != null && client.PlayerObject.CompareTag("Player"))
@@ -49,37 +45,35 @@ public class ZonePoint : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Detenemos las corrutinas y limpiamos los datos
         StopAllCoroutines();
         aliveClients.Clear();
-
-        // Cerramos la ronda
         roundFinished = true;
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        // Comprobamos si podemos registrar al jugador
-        if (!IsServer || !IsSpawned || roundFinished || !other.CompareTag("Player"))
+        if (!IsServer || !IsSpawned || roundFinished)
         {
             return;
         }
 
-        // Buscamos el controlador del jugador
+        // Buscamos el PlayerController tanto en el collider como en sus padres
         PlayerController player = other.GetComponentInParent<PlayerController>();
-        if (player == null)
+        if (player == null || !player.CompareTag("Player"))
         {
             return;
         }
 
-        // Comprobamos si el jugador sigue en la partida
         ulong clientId = player.OwnerClientId;
 
+        // --- CAMBIO CLAVE: Teletransportamos SIEMPRE que toque la zona,
+        // sin depender de si el jugador estaba en aliveClients ---
         if (teleportLost != null)
         {
             teleportLost.SendPlayerToLost(player);
         }
 
+        // Ahora verificamos si el jugador sigue en la lista de vivos
         if (!aliveClients.Remove(clientId))
         {
             return;
