@@ -4,180 +4,236 @@ using UnityEngine;
 
 public class WeightPlatform : NetworkBehaviour
 {
-    public enum MoveAxis
-    {
-        X_AdelanteAtras,
-        Z_IzquierdaDerecha,
-        Y_Horizontal
-    }
+    public enum MoveAxis { X_AdelanteAtras, Z_IzquierdaDerecha, Y_Horizontal }
 
-    [Header("Configuración")]
     public MoveAxis axis = MoveAxis.X_AdelanteAtras;
     public float maxTiltAngle = 20f;
-    public float tiltSpeed = 4f;
-    public float returnSpeed = 2.5f;
+    public float tiltSpeed = 2f;
+    public float returnSpeed = 1.5f;
     public bool invert = false;
 
-    [Tooltip("Centro de giro y referencia de la plataforma")]
+    public bool useManualTilt = false;
+    public float manualTiltAngle = 0f;
+    public float currentAngle = 0f;
+
     public Transform platformPivot;
 
-    private readonly List<PlayerController> playersOnPlatform = new List<PlayerController>();
-
+    private readonly List<Rigidbody> playersOnPlatform = new List<Rigidbody>();
+    private readonly HashSet<Collider> platformColliderSet = new HashSet<Collider>();
+    private Collider[] platformColliders;
     private Rigidbody rb;
-    private Quaternion initialPivotRotation;
-    private float currentAngle = 0f;
+    private Quaternion initialRot;
 
     private void Awake()
     {
+        // Guardamos el Rigidbody de la plataforma
         rb = GetComponent<Rigidbody>();
 
-        if (platformPivot == null)
+        // Comprobamos si tiene un pivote asignado
+        if (platformPivot == null) platformPivot = transform;
+
+        // Guardamos los colliders de la plataforma y sus hijos
+        platformColliders = GetComponentsInChildren<Collider>();
+        platformColliderSet.Clear();
+
+        foreach (Collider col in platformColliders)
         {
-            Collider childCollider = GetComponentInChildren<Collider>();
-            if (childCollider != null)
-            {
-                platformPivot = childCollider.transform;
-            }
+            // Comprobamos que el collider exista y no sea un trigger
+            if (col != null && !col.isTrigger)
+                platformColliderSet.Add(col);
         }
 
-        if (platformPivot != null)
-        {
-            initialPivotRotation = platformPivot.rotation;
-        }
+        // Guardamos la rotación inicial
+        initialRot = platformPivot.rotation;
     }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
+        // Reiniciamos el ángulo y la lista de jugadores
         currentAngle = 0f;
         playersOnPlatform.Clear();
 
+        // Indicamos que la plataforma no use gravedad
         if (rb != null)
         {
             rb.isKinematic = true;
             rb.useGravity = false;
         }
 
+        // Guardamos la rotación inicial
         if (platformPivot != null)
-        {
-            initialPivotRotation = platformPivot.rotation;
-        }
-    }
-
-    public override void OnNetworkDespawn()
-    {
-        base.OnNetworkDespawn();
-
-        playersOnPlatform.Clear();
-        currentAngle = 0f;
+            initialRot = platformPivot.rotation;
     }
 
     private void FixedUpdate()
     {
-        if (!IsServer) return;
-        if (rb == null || platformPivot == null) return;
+        // Comprobamos si somos el servidor y tenemos los componentes necesarios
+        if (!IsServer || rb == null || platformPivot == null) return;
 
-        FindPlayersOnPlatform();
+        // Comprobamos qué jugadores están encima de la plataforma
+        RefreshPlayersOnPlatform();
 
-        float targetAngle = GetTargetAngle();
+        // Indicamos el ángulo al que debe inclinarse
+        float target = useManualTilt ? manualTiltAngle : GetTargetAngle();
+
+        // Indicamos la velocidad de inclinación
         float speed = playersOnPlatform.Count > 0 ? tiltSpeed : returnSpeed;
-        currentAngle = Mathf.Lerp(currentAngle, targetAngle, speed * Time.fixedDeltaTime);
 
-        Quaternion desiredRotation = initialPivotRotation * GetAxisRotation(currentAngle);
-        Quaternion deltaRotation = desiredRotation * Quaternion.Inverse(platformPivot.rotation);
+        // Calculamos el movimiento del ángulo
+        float maxStep = maxTiltAngle * Mathf.Max(speed, 0.01f) * 0.25f * Time.fixedDeltaTime;
+        currentAngle = Mathf.MoveTowards(currentAngle, target, maxStep);
+
+        // Calculamos la rotación final de la plataforma
+        Quaternion desiredRot = initialRot * GetAxisRotation(currentAngle);
+
+        // Calculamos el cambio de rotación
+        Quaternion deltaRot = desiredRot * Quaternion.Inverse(platformPivot.rotation);
         Vector3 pivotPos = platformPivot.position;
 
-        rb.MoveRotation(deltaRotation * rb.rotation);
-        rb.MovePosition(pivotPos + deltaRotation * (rb.position - pivotPos));
+        // Movemos y rotamos la plataforma
+        rb.MoveRotation(deltaRot * rb.rotation);
+        rb.MovePosition(pivotPos + deltaRot * (rb.position - pivotPos));
 
-        foreach (PlayerController player in playersOnPlatform)
+        // Movemos a los jugadores que están encima
+        foreach (Rigidbody playerRb in playersOnPlatform)
         {
-            if (player == null) continue;
-
-            Rigidbody playerRb = player.GetComponent<Rigidbody>();
+            // Comprobamos si el jugador puede moverse
             if (playerRb == null || playerRb.isKinematic) continue;
 
-            Vector3 newPlayerPos = pivotPos + deltaRotation * (playerRb.position - pivotPos);
+            // Comprobamos si el jugador está saltando
+            if (playerRb.linearVelocity.y > 0.2f) continue;
 
-            if (axis == MoveAxis.Y_Horizontal)
-            {
-                newPlayerPos.y = playerRb.position.y;
-            }
+            // Calculamos la nueva posición del jugador
+            Vector3 nextPos = pivotPos + deltaRot * (playerRb.position - pivotPos);
 
-            playerRb.MovePosition(newPlayerPos);
+            // Mantenemos la altura del jugador
+            nextPos.y = playerRb.position.y;
+
+            // Movemos al jugador
+            playerRb.MovePosition(nextPos);
         }
     }
 
-    private void FindPlayersOnPlatform()
+    private void RefreshPlayersOnPlatform()
     {
+        // Reiniciamos la lista de jugadores
         playersOnPlatform.Clear();
 
-        if (NetworkManager.Singleton == null) return;
+        // Comprobamos si hay colliders de plataforma
+        if (platformColliderSet.Count == 0) return;
 
-        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+        // Guardamos los jugadores encontrados
+        List<PlayerController> players = new List<PlayerController>();
+
+        // Buscamos los jugadores conectados al servidor
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
         {
-            NetworkObject playerObj = client.PlayerObject;
-            if (playerObj == null) continue;
-
-            PlayerController player = playerObj.GetComponentInChildren<PlayerController>();
-            if (player == null) continue;
-
-            Vector3 localPos = platformPivot.InverseTransformPoint(player.transform.position);
-
-            bool insideXZ = Mathf.Abs(localPos.x) <= 0.65f && Mathf.Abs(localPos.z) <= 0.65f;
-            bool abovePlatform = localPos.y > 0.3f && localPos.y < 4f;
-
-            if (insideXZ && abovePlatform)
+            foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
             {
-                playersOnPlatform.Add(player);
+                // Guardamos el objeto del jugador
+                NetworkObject obj = client.PlayerObject;
+                if (obj == null) continue;
+
+                // Buscamos el controlador del jugador
+                PlayerController player = obj.GetComponentInChildren<PlayerController>();
+                if (player != null) players.Add(player);
             }
         }
+
+        // Buscamos jugadores de la escena si no hay clientes conectados
+        if (players.Count == 0)
+            players.AddRange(FindObjectsByType<PlayerController>(FindObjectsSortMode.None));
+
+        // Comprobamos qué jugadores están encima de la plataforma
+        foreach (PlayerController player in players)
+        {
+            // Comprobamos si el jugador existe
+            if (player == null) continue;
+
+            // Guardamos el Rigidbody y el collider del jugador
+            Rigidbody playerRb = player.GetComponent<Rigidbody>();
+            Collider playerCol = player.GetComponentInChildren<Collider>();
+
+            // Comprobamos si tiene los componentes necesarios
+            if (playerRb == null || playerCol == null) continue;
+
+            // Comprobamos si el jugador está pisando la plataforma
+            if (IsRaycastOnPlatform(playerRb, playerCol))
+                playersOnPlatform.Add(playerRb);
+        }
+    }
+
+    private bool IsRaycastOnPlatform(Rigidbody playerRb, Collider playerCol)
+    {
+        // Comprobamos si el jugador está saltando
+        if (playerRb.linearVelocity.y > 0.2f) return false;
+
+        // Guardamos la posición inferior del jugador
+        Bounds pBounds = playerCol.bounds;
+        Vector3 rayOrigin = new Vector3(pBounds.center.x, pBounds.min.y + 0.1f, pBounds.center.z);
+        float rayDistance = 0.35f;
+
+        // Lanzamos un raycast hacia abajo para comprobar el suelo
+        if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayDistance, ~0, QueryTriggerInteraction.Ignore))
+        {
+            // Comprobamos si ha tocado la plataforma
+            return platformColliderSet.Contains(hit.collider);
+        }
+
+        // Indicamos que no está pisando la plataforma
+        return false;
     }
 
     private float GetTargetAngle()
     {
+        // Comprobamos si no hay jugadores encima
         if (playersOnPlatform.Count == 0) return 0f;
 
+        // Calculamos la posición media de los jugadores
         float sum = 0f;
 
-        foreach (PlayerController player in playersOnPlatform)
+        foreach (Rigidbody playerRb in playersOnPlatform)
         {
-            Vector3 localPos = platformPivot.InverseTransformPoint(player.transform.position);
+            // Guardamos la posición del jugador respecto al pivote
+            Vector3 offset = playerRb.position - platformPivot.position;
 
-            if (axis == MoveAxis.X_AdelanteAtras)
-            {
-                sum += localPos.z;
-            }
-            else if (axis == MoveAxis.Z_IzquierdaDerecha)
-            {
-                sum += localPos.x;
-            }
-            else
-            {
-                sum += localPos.x;
-            }
+            // Sumamos la posición según el eje de inclinación
+            sum += (axis == MoveAxis.X_AdelanteAtras) ? offset.z : offset.x;
         }
 
+        // Calculamos el promedio de posición
         float average = sum / playersOnPlatform.Count;
-        float weightFactor = Mathf.Clamp(average / 0.5f, -1f, 1f);
-        float direction = invert ? -1f : 1f;
 
-        return direction * weightFactor * maxTiltAngle;
+        // Calculamos el tamaño de la plataforma en el eje elegido
+        float halfSize = 0.01f;
+
+        foreach (Collider col in platformColliders)
+        {
+            // Comprobamos si el collider existe
+            if (col == null) continue;
+
+            // Guardamos la mitad del tamaño de la plataforma
+            halfSize = Mathf.Max(halfSize, axis == MoveAxis.X_AdelanteAtras ? col.bounds.extents.z : col.bounds.extents.x);
+        }
+
+        // Limitamos el peso de los jugadores
+        float factor = Mathf.Clamp(average / (halfSize * 0.85f), -1f, 1f);
+
+        // Indicamos el ángulo final según el peso
+        return (invert ? -1f : 1f) * factor * maxTiltAngle;
     }
 
     private Quaternion GetAxisRotation(float angle)
     {
-        if (axis == MoveAxis.Z_IzquierdaDerecha)
-        {
-            return Quaternion.Euler(0f, 0f, angle);
-        }
+        // Comprobamos si debe inclinarse hacia los lados
+        if (axis == MoveAxis.Z_IzquierdaDerecha) return Quaternion.Euler(0f, 0f, angle);
 
-        if (axis == MoveAxis.Y_Horizontal)
-        {
-            return Quaternion.Euler(0f, angle, 0f);
-        }
+        // Comprobamos si debe girar horizontalmente
+        if (axis == MoveAxis.Y_Horizontal) return Quaternion.Euler(0f, angle, 0f);
 
+        // Indicamos la rotación hacia delante y atrás
         return Quaternion.Euler(angle, 0f, 0f);
     }
 }

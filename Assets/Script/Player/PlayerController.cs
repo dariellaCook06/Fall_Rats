@@ -1,3 +1,4 @@
+using System.Collections;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -11,11 +12,17 @@ public class PlayerController : NetworkBehaviour
     // Velocidad de desplazamiento del jugador
     public float speed = 5f;
 
+    // Puntos extra de velocidad al correr con Shift
+    public float sprintBonus = 3f;
+
     // Fuerza del salto
     public float jumpForce = 6f;
 
     // Distancia para comprobar si el jugador está tocando el suelo
-    public float groundCheckDistance = 1.15f;
+    public float groundCheckDistance = 1.35f;
+
+    // Radio de comprobación de suelo para que no falle en bordes o plataformas inclinadas
+    public float groundCheckRadius = 0.35f;
 
     // Multiplicador de gravedad al caer para que el salto se sienta más ágil
     public float fallGravityMultiplier = 1.6f;
@@ -26,6 +33,11 @@ public class PlayerController : NetworkBehaviour
     public Camera playerCamera;
 
     private Vector3 moveDirection;
+    private bool isSprinting;
+
+    // Velocidad extra por power-up de supervelocidad (solo en el servidor)
+    [SerializeField] private float superSpeedBonus = 0f;
+    private Coroutine superSpeedRoutine;
 
     // Temporizador interno del buffer de salto en el servidor
     private float jumpBufferCounter;
@@ -55,8 +67,6 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
-        Debug.Log($"[PUNTOS] client={OwnerClientId} +{amount} | {points.Value} -> {points.Value + amount}");
-
         points.Value += amount;
     }
 
@@ -68,8 +78,32 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
-        Debug.Log($"[RESET] client={OwnerClientId} | {points.Value} -> 0");
         points.Value = 0;
+    }
+
+    // Activa la supervelocidad durante unos segundos en el servidor
+    public void ActivateSuperSpeed(float bonus, float duration)
+    {
+        if (!IsServer)
+        {
+            return;
+        }
+
+        superSpeedBonus = bonus;
+
+        if (superSpeedRoutine != null)
+        {
+            StopCoroutine(superSpeedRoutine);
+        }
+
+        superSpeedRoutine = StartCoroutine(SuperSpeedTimer(duration));
+    }
+
+    private IEnumerator SuperSpeedTimer(float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        superSpeedBonus = 0f;
+        superSpeedRoutine = null;
     }
 
     private void Awake()
@@ -95,6 +129,19 @@ public class PlayerController : NetworkBehaviour
         }
     }
 
+    public override void OnNetworkDespawn()
+    {
+        base.OnNetworkDespawn();
+
+        if (superSpeedRoutine != null)
+        {
+            StopCoroutine(superSpeedRoutine);
+            superSpeedRoutine = null;
+        }
+
+        superSpeedBonus = 0f;
+    }
+
     private void Update()
     {
         // Solo el jugador dueño lee sus propias teclas
@@ -105,6 +152,7 @@ public class PlayerController : NetworkBehaviour
 
         float h = 0f;
         float v = 0f;
+        bool wantsSprint = false;
 
         if (Keyboard.current != null)
         {
@@ -127,6 +175,8 @@ public class PlayerController : NetworkBehaviour
             {
                 v += 1f;
             }
+
+            wantsSprint = Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed;
         }
 
         Vector3 camForward = Vector3.forward;
@@ -156,8 +206,8 @@ public class PlayerController : NetworkBehaviour
             dir.Normalize();
         }
 
-        // Enviamos la dirección relativa a la cámara al servidor
-        SubmitInputServerRpc(dir);
+        // Enviamos la dirección y si quiere correr al servidor
+        SubmitInputServerRpc(dir, wantsSprint);
 
         // Si pulsa Espacio, pedimos al servidor validar el salto
         if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
@@ -167,15 +217,16 @@ public class PlayerController : NetworkBehaviour
     }
 
     [ServerRpc]
-    private void SubmitInputServerRpc(Vector3 dir)
+    private void SubmitInputServerRpc(Vector3 dir, bool wantsSprint)
     {
-        // El servidor guarda la dirección recibida del cliente
+        // El servidor guarda la dirección y el estado de sprint recibidos del cliente
         if (dir.magnitude > 1f)
         {
             dir.Normalize();
         }
 
         moveDirection = dir;
+        isSprinting = wantsSprint && moveDirection.sqrMagnitude > 0.0001f;
     }
 
     [ServerRpc]
@@ -191,8 +242,14 @@ public class PlayerController : NetworkBehaviour
     // Comprueba de forma más estable si el jugador está tocando el suelo
     private bool IsGrounded()
     {
-        Vector3 origin = transform.position + Vector3.up * 0.2f;
-        return Physics.SphereCast(origin, 0.25f, Vector3.down, out _, groundCheckDistance, ~0, QueryTriggerInteraction.Ignore);
+        // Evitamos detectar suelo justo en el instante de subir del salto
+        if (rb != null && rb.linearVelocity.y > 0.2f)
+        {
+            return false;
+        }
+
+        Vector3 origin = transform.position + Vector3.up * 0.25f;
+        return Physics.SphereCast(origin, groundCheckRadius, Vector3.down, out _, groundCheckDistance, ~0, QueryTriggerInteraction.Ignore);
     }
 
     // Valida y aplica el salto exclusivamente en el servidor
@@ -242,7 +299,8 @@ public class PlayerController : NetworkBehaviour
             TryExecuteJump();
         }
 
-        Vector3 targetVelocity = moveDirection * speed;
+        float currentSpeed = speed + (isSprinting ? sprintBonus : 0f) + superSpeedBonus;
+        Vector3 targetVelocity = moveDirection * currentSpeed;
 
         // Mantenemos la velocidad vertical y aplicamos X y Z
         rb.linearVelocity = new Vector3(targetVelocity.x, rb.linearVelocity.y, targetVelocity.z);

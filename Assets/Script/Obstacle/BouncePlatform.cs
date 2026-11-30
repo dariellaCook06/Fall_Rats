@@ -21,6 +21,7 @@ public class BouncePlatform : NetworkBehaviour
         if (rb != null)
         {
             rb.isKinematic = true;
+            rb.useGravity = false;
         }
     }
 

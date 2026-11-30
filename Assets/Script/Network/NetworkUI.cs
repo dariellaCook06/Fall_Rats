@@ -241,7 +241,7 @@ public class NetworkUI : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning($"La escena '{targetScene}' no está añadida a File > Build Profiles.");
+                    Debug.LogWarning($"La escena '{targetScene}' no está añadida a File > Build Profiles");
                 }
             }
         }

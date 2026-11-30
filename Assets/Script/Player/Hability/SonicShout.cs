@@ -1,109 +1,80 @@
-using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// Al pulsar E: enciende el visual del grito en todos los clientes y,
+/// en el servidor, empuja con fuerza todo lo que tenga Rigidbody dentro del radio.
+/// </summary>
 public class SonicShout : NetworkBehaviour
 {
-    [SerializeField] private float duration = 3f;
-    [SerializeField] private float radius = 5f;
-    [SerializeField] private float pushForce = 8f;
-    [SerializeField] private GameObject shoutVisual;
+    [Tooltip("Cuánto tiempo dura el grito y se ve el efecto")]
+    public float duration = 3f;
+
+    [Tooltip("Radio del empuje")]
+    public float radius = 5f;
+
+    [Tooltip("Fuerza aplicada a cada objeto")]
+    public float pushForce = 20f;
+
+    [Tooltip("Arrastra aquí el objeto visual (ShoutVisual)")]
+    public GameObject shoutAreaVisual;
 
     private float timer;
 
-    private void Awake()
-    {
-        // Desactivamos el efecto visual al iniciar
-        if (shoutVisual != null)
-        {
-            shoutVisual.SetActive(false);
-        }
-    }
-
-    public override void OnNetworkDespawn()
-    {
-        base.OnNetworkDespawn();
-
-        // Detenemos las corrutinas
-        StopAllCoroutines();
-
-        // Desactivamos el efecto visual
-        if (shoutVisual != null)
-        {
-            shoutVisual.SetActive(false);
-        }
-    }
-
     private void Update()
     {
-        // Comprobamos si somos el jugador local
+        // Solo el jugador local puede activarlo
         if (!IsOwner || Keyboard.current == null) return;
 
-        // Comprobamos si hemos pulsado la tecla E
         if (Keyboard.current.eKey.wasPressedThisFrame)
         {
             ShoutServerRpc();
         }
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [ServerRpc]
     private void ShoutServerRpc()
     {
-        // Comprobamos si podemos realizar el grito
-        if (!IsServer || timer > 0f) return;
+        // Si ya está activo, no lo reiniciamos
+        if (timer > 0f) return;
 
-        // Iniciamos el tiempo del efecto
         timer = duration;
-        ShoutEffectClientRpc();
+        SetVisualClientRpc(true);
     }
 
     [ClientRpc]
-    private void ShoutEffectClientRpc()
+    private void SetVisualClientRpc(bool active)
     {
-        // Iniciamos el efecto visual del grito
-        StartCoroutine(ShowShoutVisual());
-    }
-
-    private IEnumerator ShowShoutVisual()
-    {
-        // Activamos el efecto visual
-        if (shoutVisual != null)
+        if (shoutAreaVisual != null)
         {
-            shoutVisual.SetActive(true);
-        }
-
-        // Esperamos el tiempo indicado
-        yield return new WaitForSeconds(duration);
-
-        // Desactivamos el efecto visual
-        if (shoutVisual != null)
-        {
-            shoutVisual.SetActive(false);
+            shoutAreaVisual.SetActive(active);
         }
     }
 
     private void FixedUpdate()
     {
-        // Comprobamos si el efecto está activo en el servidor
         if (!IsServer || timer <= 0f) return;
 
-        // Actualizamos el tiempo del efecto
         timer -= Time.fixedDeltaTime;
 
-        // Buscamos los objetos que están dentro del radio
+        if (timer <= 0f)
+        {
+            SetVisualClientRpc(false);
+        }
+
+        // Empujamos todo lo que tenga Rigidbody dentro del radio.
         Collider[] hits = Physics.OverlapSphere(transform.position, radius);
 
-        // Recorremos los objetos encontrados
+        Rigidbody ownRb = GetComponent<Rigidbody>();
+
         foreach (Collider hit in hits)
         {
-            if (hit.gameObject == gameObject) continue;
-
-            // Buscamos el Rigidbody del objeto
             Rigidbody targetRb = hit.attachedRigidbody;
-            if (targetRb == null || targetRb.isKinematic) continue;
 
-            // Calculamos la dirección y aplicamos la fuerza
+            // No empujar al que grita
+            if (targetRb == null || targetRb.isKinematic || targetRb == ownRb) continue;
+
             Vector3 dir = (targetRb.position - transform.position).normalized;
             targetRb.AddForce(dir * pushForce, ForceMode.Force);
         }
