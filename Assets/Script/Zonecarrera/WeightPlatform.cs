@@ -4,98 +4,180 @@ using UnityEngine;
 
 public class WeightPlatform : NetworkBehaviour
 {
-    [Header("Configuración de inclinación")]
-    [SerializeField] private float maxTiltAngle = 20f;
-    [SerializeField] private float tiltSpeed = 4f;
-    [SerializeField] private float returnSpeed = 2.5f;
+    public enum MoveAxis
+    {
+        X_AdelanteAtras,
+        Z_IzquierdaDerecha,
+        Y_Horizontal
+    }
 
-    private readonly List<Transform> playersOnPlatform = new List<Transform>();
+    [Header("Configuración")]
+    public MoveAxis axis = MoveAxis.X_AdelanteAtras;
+    public float maxTiltAngle = 20f;
+    public float tiltSpeed = 4f;
+    public float returnSpeed = 2.5f;
+    public bool invert = false;
 
-    private Quaternion initialRotation;
+    [Tooltip("Centro de giro y referencia de la plataforma")]
+    public Transform platformPivot;
+
+    private readonly List<PlayerController> playersOnPlatform = new List<PlayerController>();
+
+    private Rigidbody rb;
+    private Quaternion initialPivotRotation;
+    private float currentAngle = 0f;
 
     private void Awake()
     {
-        // Guardamos la rotación inicial
-        initialRotation = transform.localRotation;
+        rb = GetComponent<Rigidbody>();
+
+        if (platformPivot == null)
+        {
+            Collider childCollider = GetComponentInChildren<Collider>();
+            if (childCollider != null)
+            {
+                platformPivot = childCollider.transform;
+            }
+        }
+
+        if (platformPivot != null)
+        {
+            initialPivotRotation = platformPivot.rotation;
+        }
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        currentAngle = 0f;
+        playersOnPlatform.Clear();
+
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.useGravity = false;
+        }
+
+        if (platformPivot != null)
+        {
+            initialPivotRotation = platformPivot.rotation;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        base.OnNetworkDespawn();
+
+        playersOnPlatform.Clear();
+        currentAngle = 0f;
     }
 
     private void FixedUpdate()
     {
-        // Comprobamos si somos el servidor
         if (!IsServer) return;
+        if (rb == null || platformPivot == null) return;
 
-        // Calculamos la rotación final
-        Quaternion targetRotation = CalculateTargetRotation();
+        FindPlayersOnPlatform();
 
-        // Indicamos la velocidad de inclinación
+        float targetAngle = GetTargetAngle();
         float speed = playersOnPlatform.Count > 0 ? tiltSpeed : returnSpeed;
+        currentAngle = Mathf.Lerp(currentAngle, targetAngle, speed * Time.fixedDeltaTime);
 
-        // Inclinamos la plataforma
-        transform.localRotation = Quaternion.Lerp(
-            transform.localRotation,
-            targetRotation,
-            speed * Time.fixedDeltaTime
-        );
-    }
+        Quaternion desiredRotation = initialPivotRotation * GetAxisRotation(currentAngle);
+        Quaternion deltaRotation = desiredRotation * Quaternion.Inverse(platformPivot.rotation);
+        Vector3 pivotPos = platformPivot.position;
 
-    private Quaternion CalculateTargetRotation()
-    {
-        // Comprobamos si no hay jugadores
-        if (playersOnPlatform.Count == 0)
+        rb.MoveRotation(deltaRotation * rb.rotation);
+        rb.MovePosition(pivotPos + deltaRotation * (rb.position - pivotPos));
+
+        foreach (PlayerController player in playersOnPlatform)
         {
-            // Indicamos la rotación inicial
-            return initialRotation;
-        }
+            if (player == null) continue;
 
-        // Calculamos la posición media de los jugadores
-        float averageLocalX = 0f;
+            Rigidbody playerRb = player.GetComponent<Rigidbody>();
+            if (playerRb == null || playerRb.isKinematic) continue;
 
-        foreach (Transform player in playersOnPlatform)
-        {
-            if (player != null)
+            Vector3 newPlayerPos = pivotPos + deltaRotation * (playerRb.position - pivotPos);
+
+            if (axis == MoveAxis.Y_Horizontal)
             {
-                // Guardamos la posición del jugador
-                Vector3 localPos = transform.InverseTransformPoint(player.position);
-                averageLocalX += localPos.x;
+                newPlayerPos.y = playerRb.position.y;
             }
+
+            playerRb.MovePosition(newPlayerPos);
         }
-
-        // Calculamos el promedio
-        averageLocalX /= playersOnPlatform.Count;
-
-        // Limitamos el peso de los jugadores
-        float weightFactor = Mathf.Clamp(averageLocalX / 3f, -1f, 1f);
-
-        // Calculamos la inclinación
-        float targetZ = -weightFactor * maxTiltAngle;
-
-        // Indicamos la rotación final
-        return initialRotation * Quaternion.Euler(0f, 0f, targetZ);
     }
 
-    private void OnCollisionEnter(Collision collision)
+    private void FindPlayersOnPlatform()
     {
-        // Comprobamos si somos el servidor
-        if (!IsServer) return;
+        playersOnPlatform.Clear();
 
-        // Comprobamos si es un jugador
-        if (collision.gameObject.TryGetComponent<NetworkObject>(out _))
+        if (NetworkManager.Singleton == null) return;
+
+        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
-            // Comprobamos si no está guardado
-            if (!playersOnPlatform.Contains(collision.transform))
+            NetworkObject playerObj = client.PlayerObject;
+            if (playerObj == null) continue;
+
+            PlayerController player = playerObj.GetComponentInChildren<PlayerController>();
+            if (player == null) continue;
+
+            Vector3 localPos = platformPivot.InverseTransformPoint(player.transform.position);
+
+            bool insideXZ = Mathf.Abs(localPos.x) <= 0.65f && Mathf.Abs(localPos.z) <= 0.65f;
+            bool abovePlatform = localPos.y > 0.3f && localPos.y < 4f;
+
+            if (insideXZ && abovePlatform)
             {
-                // Guardamos al jugador
-                playersOnPlatform.Add(collision.transform);
+                playersOnPlatform.Add(player);
             }
         }
     }
 
-    private void OnCollisionExit(Collision collision)
+    private float GetTargetAngle()
     {
-        // Comprobamos si somos el servidor
-        if (!IsServer) return;
+        if (playersOnPlatform.Count == 0) return 0f;
 
-        // Quitamos al jugador de la lista
-        playersOnPlatform.Remove(collision.transform);
+        float sum = 0f;
+
+        foreach (PlayerController player in playersOnPlatform)
+        {
+            Vector3 localPos = platformPivot.InverseTransformPoint(player.transform.position);
+
+            if (axis == MoveAxis.X_AdelanteAtras)
+            {
+                sum += localPos.z;
+            }
+            else if (axis == MoveAxis.Z_IzquierdaDerecha)
+            {
+                sum += localPos.x;
+            }
+            else
+            {
+                sum += localPos.x;
+            }
+        }
+
+        float average = sum / playersOnPlatform.Count;
+        float weightFactor = Mathf.Clamp(average / 0.5f, -1f, 1f);
+        float direction = invert ? -1f : 1f;
+
+        return direction * weightFactor * maxTiltAngle;
+    }
+
+    private Quaternion GetAxisRotation(float angle)
+    {
+        if (axis == MoveAxis.Z_IzquierdaDerecha)
+        {
+            return Quaternion.Euler(0f, 0f, angle);
+        }
+
+        if (axis == MoveAxis.Y_Horizontal)
+        {
+            return Quaternion.Euler(0f, angle, 0f);
+        }
+
+        return Quaternion.Euler(angle, 0f, 0f);
     }
 }
