@@ -24,7 +24,7 @@ public class CubeH : NetworkBehaviour
         // Limpiamos la lista de jugadores
         playersOnPlatform.Clear();
 
-        // Configuramos el Rigidbody para girar el objeto manualmente
+        // Configuramos el Rigidbody como cinemático para moverlo por código sin gravedad
         if (rb != null)
         {
             rb.isKinematic = true;
@@ -42,31 +42,23 @@ public class CubeH : NetworkBehaviour
 
     private void FixedUpdate()
     {
-        // Comprobamos si somos el servidor y tenemos el Rigidbody
+        // Solo el servidor calcula el giro y el arrastre autoritativo
         if (!IsServer || rb == null)
         {
             return;
         }
 
         // Indicamos el sentido del giro
-        float dir = 1f;
-        if (invertDirection)
-        {
-            dir = -1f;
-        }
+        float dir = invertDirection ? -1f : 1f;
 
         // Calculamos el eje de giro
-        Vector3 rotAx = Vector3.up;
-        if (upAxis.sqrMagnitude > 0.0001f)
-        {
-            rotAx = upAxis.normalized;
-        }
+        Vector3 rotAx = upAxis.sqrMagnitude > 0.0001f ? upAxis.normalized : Vector3.up;
 
         // Calculamos el giro y guardamos el punto central
         Quaternion rotStep = Quaternion.AngleAxis(speed * dir * Time.fixedDeltaTime, rotAx);
         Vector3 pivot = rb.position;
 
-        // Giramos el objeto
+        // Giramos el objeto (NetworkTransform sincronizará este giro al cliente)
         rb.MoveRotation(rb.rotation * rotStep);
 
         // Recorremos los jugadores que están encima de la plataforma
@@ -77,7 +69,7 @@ public class CubeH : NetworkBehaviour
             // Comprobamos si el jugador sigue existiendo
             if (playerRb == null)
             {
-                playersOnTopRemoveAt(i);
+                playersOnPlatform.RemoveAt(i);
                 continue;
             }
 
@@ -95,12 +87,6 @@ public class CubeH : NetworkBehaviour
             // Movemos al jugador junto con la plataforma
             playerRb.MovePosition(targetPos);
         }
-    }
-
-    private void playersOnTopRemoveAt(int index)
-    {
-        // Quitamos al jugador de la lista
-        playersOnPlatform.RemoveAt(index);
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -123,7 +109,6 @@ public class CubeH : NetworkBehaviour
         {
             if (collision.GetContact(i).normal.y < -0.5f)
             {
-                // Añadimos al jugador a la lista si todavía no está
                 if (!playersOnPlatform.Contains(playerRb))
                 {
                     playersOnPlatform.Add(playerRb);

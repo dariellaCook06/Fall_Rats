@@ -30,7 +30,7 @@ public class KillCube : NetworkBehaviour
             zoneCarrera = FindFirstObjectByType<ZoneCarrera>();
         }
 
-        // Configuramos el Rigidbody para mantener el objeto fijo
+        // Configuramos el Rigidbody para mantener el objeto fijo sin física local extra
         if (rb != null)
         {
             rb.isKinematic = true;
@@ -45,7 +45,7 @@ public class KillCube : NetworkBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        // Comprobamos si somos el servidor
+        // Solo el servidor procesa la lógica de colisión y respawn
         if (!IsServer)
         {
             return;
@@ -65,39 +65,29 @@ public class KillCube : NetworkBehaviour
             return;
         }
 
-        // Guardamos el ID del jugador y su posición
+        // Guardamos el ID del jugador y la posición destino
         ulong clientId = playerNetObj.OwnerClientId;
-        Vector3 targetPos = player.transform.position;
+        Vector3 targetPos = fallbackSpawn != null ? fallbackSpawn.position : player.transform.position;
 
-        // Guardamos la posición de aparición alternativa si está asignada
-        if (fallbackSpawn != null)
-        {
-            targetPos = fallbackSpawn.position;
-        }
-
-        // Teletransportamos al jugador a su checkpoint si tenemos la zona de carrera
+        // Teletransportamos al jugador a su checkpoint o posición alternativa en el servidor
         if (zoneCarrera != null)
         {
             zoneCarrera.TeleportToCheckpoint(player, targetPos);
         }
         else
         {
-            // Buscamos el Rigidbody del jugador
             Rigidbody playerRb = player.GetComponent<Rigidbody>();
             if (playerRb != null)
             {
-                // Detenemos el movimiento del jugador
                 if (!playerRb.isKinematic)
                 {
                     playerRb.linearVelocity = Vector3.zero;
                     playerRb.angularVelocity = Vector3.zero;
                 }
 
-                // Colocamos al jugador en la posición indicada
-                playerRb.position = targetPos;
+                playerRb.MovePosition(targetPos);
             }
 
-            // Actualizamos la posición del jugador
             player.transform.position = targetPos;
         }
 

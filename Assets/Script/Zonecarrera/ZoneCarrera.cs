@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class ZoneCarrera : NetworkBehaviour
 {
+    public Transform defaultSpawn;
+
     private List<ulong> clientIds = new List<ulong>();
     private List<Vector3> checkpointPositions = new List<Vector3>();
 
@@ -11,7 +13,7 @@ public class ZoneCarrera : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        // Limpiamos los datos de los checkpoints
+        // Limpiamos los datos de los checkpoints al iniciar en red
         clientIds.Clear();
         checkpointPositions.Clear();
     }
@@ -20,29 +22,28 @@ public class ZoneCarrera : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Limpiamos los datos de los checkpoints
+        // Limpiamos los datos de los checkpoints al salir de red
         clientIds.Clear();
         checkpointPositions.Clear();
     }
 
     public void SaveCheckpoint(ulong clientId, Vector3 checkpointPos)
     {
-        // Comprobamos si somos el servidor
+        // Solo el servidor guarda o actualiza checkpoints
         if (!IsServer)
         {
             return;
         }
 
-        // Buscamos si el jugador ya tiene un checkpoint guardado
         int index = clientIds.IndexOf(clientId);
         if (index >= 0)
         {
-            // Actualizamos la posición del checkpoint
+            // Actualizamos la posición del checkpoint existente
             checkpointPositions[index] = checkpointPos;
         }
         else
         {
-            // Guardamos el jugador y su checkpoint
+            // Registramos al jugador y su nuevo checkpoint
             clientIds.Add(clientId);
             checkpointPositions.Add(checkpointPos);
         }
@@ -50,80 +51,76 @@ public class ZoneCarrera : NetworkBehaviour
 
     public bool TryGetCheckpoint(ulong clientId, out Vector3 checkpointPos)
     {
-        // Buscamos el checkpoint del jugador
         int index = clientIds.IndexOf(clientId);
         if (index >= 0)
         {
-            // Devolvemos la posición guardada
             checkpointPos = checkpointPositions[index];
             return true;
         }
 
-        // Indicamos que no hay ningún checkpoint guardado
         checkpointPos = Vector3.zero;
         return false;
     }
 
     public void TeleportToCheckpoint(PlayerController player, Vector3 fallbackPos)
     {
-        // Comprobamos si podemos teletransportar al jugador
+        // Solo el servidor ejecuta el teletransporte autoritativo
         if (!IsServer || player == null)
         {
             return;
         }
 
-        // Guardamos la posición inicial por si no hay checkpoint
+        // Usamos el checkpoint guardado si existe; si no, usamos fallbackPos
         Vector3 targetPos = fallbackPos;
         if (TryGetCheckpoint(player.OwnerClientId, out Vector3 savedPos))
         {
             targetPos = savedPos;
         }
 
-        // Buscamos el Rigidbody del jugador
+        // Detenemos el Rigidbody en el servidor antes de reubicar
         Rigidbody rb = player.GetComponent<Rigidbody>();
         if (rb != null)
         {
-            // Detenemos el movimiento del jugador
             if (!rb.isKinematic)
             {
                 rb.linearVelocity = Vector3.zero;
                 rb.angularVelocity = Vector3.zero;
             }
 
-            // Actualizamos la posición del Rigidbody
             rb.position = targetPos;
         }
 
-        // Colocamos al jugador en la posición del checkpoint
+        // Actualizamos el Transform en el servidor para que NetworkTransform lo sincronice
         player.transform.position = targetPos;
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        // Comprobamos si somos el servidor
+        // Solo el servidor valida entradas al trigger
         if (!IsServer)
         {
             return;
         }
 
-        // Comprobamos si ha entrado un jugador
         if (!other.CompareTag("Player"))
         {
             return;
         }
 
-        // Buscamos el controlador del jugador
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (player == null)
         {
             return;
         }
 
-        // Comprobamos si el jugador tiene un checkpoint guardado
+        // Si tiene checkpoint vamos a él; si no, usamos defaultSpawn si está asignado
         if (TryGetCheckpoint(player.OwnerClientId, out Vector3 targetPos))
         {
-            // Teletransportamos al jugador al checkpoint
             TeleportToCheckpoint(player, targetPos);
+        }
+        else if (defaultSpawn != null)
+        {
+            TeleportToCheckpoint(player, defaultSpawn.position);
         }
     }
 }

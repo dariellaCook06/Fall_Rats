@@ -642,9 +642,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7f3c2a19d4e4f6a8c1d2e3f4a5b6c7d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonEffect
-  hoverScale: 1.06
-  pressedScale: 0.95
-  speed: 12
 --- !u!1 &1025579606
 GameObject:
   m_ObjectHideFlags: 0
@@ -878,9 +875,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7f3c2a19d4e4f6a8c1d2e3f4a5b6c7d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonEffect
-  hoverScale: 1.06
-  pressedScale: 0.95
-  speed: 12
 --- !u!1 &1675095472
 GameObject:
   m_ObjectHideFlags: 0

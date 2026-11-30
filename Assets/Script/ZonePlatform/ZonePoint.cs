@@ -74,6 +74,12 @@ public class ZonePoint : NetworkBehaviour
 
         // Comprobamos si el jugador sigue en la partida
         ulong clientId = player.OwnerClientId;
+
+        if (teleportLost != null)
+        {
+            teleportLost.SendPlayerToLost(player);
+        }
+
         if (!aliveClients.Remove(clientId))
         {
             return;
@@ -88,12 +94,6 @@ public class ZonePoint : NetworkBehaviour
 
         // Añadimos los puntos al jugador
         player.AddPoints(pts);
-
-        // Enviamos al jugador a la zona de eliminados
-        if (teleportLost != null)
-        {
-            teleportLost.SendPlayerToLost(player);
-        }
 
         // Comprobamos si queda un solo jugador o ninguno
         if (survivorsLeft == 1)
