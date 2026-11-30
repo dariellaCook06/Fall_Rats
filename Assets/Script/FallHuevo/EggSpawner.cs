@@ -8,7 +8,11 @@ public class EggSpawner : NetworkBehaviour
     [Header("Prefab y cantidad")]
     public NetworkObject eggPrefab;
     public int eggCount = 25;
+    public float initialSpawnDelay = 0f;
     public float spawnInterval = 1f;
+    public float minSpawnInterval = 0.5f;
+    public float maxSpawnInterval = 1.5f;
+    public bool useRandomInterval = false;
 
     [Header("Área de aparición (centro y tamaño)")]
     public Vector3 spawnCenter = Vector3.zero;
@@ -71,11 +75,18 @@ public class EggSpawner : NetworkBehaviour
             yield break;
         }
 
+        if (initialSpawnDelay > 0f)
+        {
+            yield return new WaitForSeconds(initialSpawnDelay);
+        }
+
         // Repetimos la aparición según la cantidad indicada
         for (int i = 0; i < eggCount; i++)
         {
+            float waitTime = useRandomInterval ? Random.Range(minSpawnInterval, maxSpawnInterval): spawnInterval;
+
             // Esperamos el tiempo indicado entre cada aparición
-            yield return new WaitForSeconds(spawnInterval);
+            yield return new WaitForSeconds(waitTime);
 
             // Comprobamos si podemos seguir creando huevos
             if (!IsServer || eggPrefab == null)

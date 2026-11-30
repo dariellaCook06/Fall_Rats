@@ -13,7 +13,7 @@ public class StartScript : NetworkBehaviour
     public TextMeshProUGUI playersCounterText;
     public NextMinigameLoader nextMinigameLoader;
 
-    // AÑADIDO: arrastra aquí el TMP_InputField donde el jugador escribe su nombre.
+    //arrastra aquí el TMP_InputField donde el jugador escribe su nombre.
     public TMP_InputField nameInput;
 
     private int readyCount = 0;
@@ -79,7 +79,7 @@ public class StartScript : NetworkBehaviour
     {
         if (!IsSpawned || isStarting) return;
 
-        // AÑADIDO: guarda el nombre escrito antes de marcar el Ready.
+        //guarda el nombre escrito antes de marcar el Ready.
         SubmitPlayerName();
 
         isReady = !isReady;

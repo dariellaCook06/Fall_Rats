@@ -14,9 +14,21 @@ public class PlayerController : NetworkBehaviour
     // Fuerza del salto
     public float jumpForce = 6f;
 
+    // Distancia para comprobar si el jugador está tocando el suelo
+    public float groundCheckDistance = 1.15f;
+
+    // Multiplicador de gravedad al caer para que el salto se sienta más ágil
+    public float fallGravityMultiplier = 1.6f;
+
+    // Pequeño margen (en segundos) para recordar una pulsación de salto justo antes de tocar el suelo
+    public float jumpBufferTime = 0.15f;
+
     public Camera playerCamera;
 
     private Vector3 moveDirection;
+
+    // Temporizador interno del buffer de salto en el servidor
+    private float jumpBufferCounter;
 
     // Sonido del salto
     private AudioSource jumpSound;
@@ -169,12 +181,37 @@ public class PlayerController : NetworkBehaviour
     [ServerRpc]
     private void JumpServerRpc()
     {
-        // Comprobamos si toca el suelo antes de aplicar la fuerza del salto
-        if (!Physics.Raycast(transform.position, Vector3.down, 1.1f))
+        // Guardamos una pequeña ventana de buffer para que el salto se sienta más reactivo
+        jumpBufferCounter = jumpBufferTime;
+
+        // Intentamos ejecutar el salto si ya está en el suelo
+        TryExecuteJump();
+    }
+
+    // Comprueba de forma más estable si el jugador está tocando el suelo
+    private bool IsGrounded()
+    {
+        Vector3 origin = transform.position + Vector3.up * 0.2f;
+        return Physics.SphereCast(origin, 0.25f, Vector3.down, out _, groundCheckDistance, ~0, QueryTriggerInteraction.Ignore);
+    }
+
+    // Valida y aplica el salto exclusivamente en el servidor
+    private void TryExecuteJump()
+    {
+        if (jumpBufferCounter <= 0f || rb == null)
         {
             return;
         }
 
+        // Comprobamos si toca el suelo antes de aplicar la fuerza del salto
+        if (!IsGrounded())
+        {
+            return;
+        }
+
+        // Consumimos el buffer y limpiamos velocidad vertical previa para que cada salto sea consistente
+        jumpBufferCounter = 0f;
+        rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
         rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
 
         // Avisamos a los clientes para que suene el AudioSource
@@ -198,10 +235,23 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
+        // Actualizamos el buffer de salto y comprobamos si ahora sí toca el suelo
+        if (jumpBufferCounter > 0f)
+        {
+            jumpBufferCounter -= Time.fixedDeltaTime;
+            TryExecuteJump();
+        }
+
         Vector3 targetVelocity = moveDirection * speed;
 
         // Mantenemos la velocidad vertical y aplicamos X y Z
         rb.linearVelocity = new Vector3(targetVelocity.x, rb.linearVelocity.y, targetVelocity.z);
+
+        // Aplicamos gravedad extra al caer para evitar sensación flotante en el salto
+        if (rb.linearVelocity.y < 0f && fallGravityMultiplier > 1f)
+        {
+            rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallGravityMultiplier - 1f) * Time.fixedDeltaTime;
+        }
 
         // Orientamos al jugador hacia la dirección en la que se mueve
         if (moveDirection != Vector3.zero)

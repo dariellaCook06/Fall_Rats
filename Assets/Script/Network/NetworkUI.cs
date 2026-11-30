@@ -1,4 +1,5 @@
 using TMPro;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -9,9 +10,16 @@ public class NetworkUI : MonoBehaviour
     [Header("UI References")]
     public GameObject panelConexion;
     public TMP_InputField campoIP;
+
+    public TMP_InputField campoNombre;
+
+    public TextMeshProUGUI textoAvisoNombre;
+
     public string menuSceneName = "Menu";
 
     private string ip = "127.0.0.1";
+    private string nombrePendiente = "";
+    private bool nombreEnviado = false;
     private bool isSubscribed = false;
 
     private void OnEnable()
@@ -39,6 +47,12 @@ public class NetworkUI : MonoBehaviour
             {
                 panelConexion.SetActive(false);
             }
+
+            // Enviamos el nombre al Player local una vez esté conectado y spawneado
+            if (!nombreEnviado && !string.IsNullOrWhiteSpace(nombrePendiente))
+            {
+                EnviarNombreJugadorLocal();
+            }
         }
     }
 
@@ -50,6 +64,12 @@ public class NetworkUI : MonoBehaviour
         }
 
         if (NetworkManager.Singleton.IsListening || NetworkManager.Singleton.IsHost || NetworkManager.Singleton.IsServer)
+        {
+            return;
+        }
+
+        //comprobar que el nombre sea obligatorio antes de iniciar Host
+        if (!ValidarNombreObligatorio())
         {
             return;
         }
@@ -91,6 +111,12 @@ public class NetworkUI : MonoBehaviour
             return;
         }
 
+        //comprobar que el nombre sea obligatorio antes de unirse como Cliente
+        if (!ValidarNombreObligatorio())
+        {
+            return;
+        }
+
         TrySubscribe();
 
         if (campoIP != null && campoIP.text.Trim() != "")
@@ -109,6 +135,55 @@ public class NetworkUI : MonoBehaviour
         }
 
         NetworkManager.Singleton.StartClient();
+    }
+
+    // Ponemos el nombre obligatorio
+    private bool ValidarNombreObligatorio()
+    {
+        if (campoNombre == null)
+        {
+            Debug.LogWarning("Falta asignar campoNombre en el Inspector.");
+            return false;
+        }
+
+        string nombreLimpio = campoNombre.text.Trim();
+        if (string.IsNullOrWhiteSpace(nombreLimpio))
+        {
+            Debug.LogWarning("Debes introducir un nombre antes de darle a Host o Join.");
+            if (textoAvisoNombre != null)
+            {
+                textoAvisoNombre.text = "Escribe un nombre antes de continuar";
+            }
+
+            campoNombre.ActivateInputField();
+            return false;
+        }
+
+        if (textoAvisoNombre != null)
+        {
+            textoAvisoNombre.text = "";
+        }
+
+        nombrePendiente = nombreLimpio;
+        nombreEnviado = false;
+        return true;
+    }
+
+    // Busca el PlayerController local y manda el nombre al servidor
+    private void EnviarNombreJugadorLocal()
+    {
+        PlayerController[] players = FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        foreach (PlayerController player in players)
+        {
+            if (!player.IsOwner || !player.IsSpawned)
+            {
+                continue;
+            }
+
+            player.SetPlayerNameServerRpc(new FixedString32Bytes(nombrePendiente));
+            nombreEnviado = true;
+            break;
+        }
     }
 
     private void TrySubscribe()
@@ -147,6 +222,8 @@ public class NetworkUI : MonoBehaviour
 
         if (clientId == NetworkManager.ServerClientId || clientId == NetworkManager.Singleton.LocalClientId)
         {
+            nombreEnviado = false;
+
             if (panelConexion != null)
             {
                 panelConexion.SetActive(true);
