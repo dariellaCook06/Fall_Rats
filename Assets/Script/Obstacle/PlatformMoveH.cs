@@ -41,8 +41,17 @@ public class PlatformMoveH : NetworkBehaviour
 
     private void FixedUpdate()
     {
-        // Comprobamos si somos el servidor y tenemos el Rigidbody
-        if (!IsServer || rb == null)
+        // Sin Rigidbody no hay nada que girar
+        if (rb == null)
+        {
+            return;
+        }
+
+        // En una partida de red solo gira el servidor.
+        // Si estamos probando en el editor sin iniciar Host (o el objeto todavia no esta spawneado),
+        // giramos en local para poder verlo funcionar.
+        bool haySesionDeRed = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+        if (haySesionDeRed && IsSpawned && !IsServer)
         {
             return;
         }
