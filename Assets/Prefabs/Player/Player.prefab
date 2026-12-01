@@ -662,7 +662,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3935757310
+  GlobalObjectIdHash: 3244707950
   InScenePlacedSourceGlobalObjectIdHash: 3244707950
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -740,9 +740,11 @@ MonoBehaviour:
   sprintBonus: 3
   jumpForce: 6
   groundCheckDistance: 1.15
+  groundCheckRadius: 0.35
   fallGravityMultiplier: 1.6
   jumpBufferTime: 0.15
   playerCamera: {fileID: 0}
+  superSpeedBonus: 0
   points:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -805,8 +807,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SonicShout
   ShowTopMostFoldoutHeaderGroup: 1
   duration: 3
-  radius: 5
-  pushForce: 20
+  radius: 4
+  pushForce: 140
   shoutAreaVisual: {fileID: 3074540030010939531}
 --- !u!114 &3031974903408950857
 MonoBehaviour:
