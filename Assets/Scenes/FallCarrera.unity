@@ -197,7 +197,7 @@ PrefabInstance:
       objectReference: {fileID: 2023218016}
     - target: {fileID: 7773337499649549957, guid: e6789a8135581a847b2df2f0e7bed75f, type: 3}
       propertyPath: raceSeconds
-      value: 500
+      value: 30
       objectReference: {fileID: 0}
     - target: {fileID: 7773337499649549957, guid: e6789a8135581a847b2df2f0e7bed75f, type: 3}
       propertyPath: respawnFinish
@@ -10835,14 +10835,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeightPlatform
   ShowTopMostFoldoutHeaderGroup: 1
-  axis: 1
   maxTiltAngle: 40
   tiltSpeed: 2
   returnSpeed: 1.5
   invert: 0
-  useManualTilt: 0
-  manualTiltAngle: 0
-  currentAngle: 0
   platformPivot: {fileID: 0}
 --- !u!1001 &937598969
 PrefabInstance:
@@ -15211,14 +15207,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeightPlatform
   ShowTopMostFoldoutHeaderGroup: 1
-  axis: 1
   maxTiltAngle: 40
   tiltSpeed: 2
   returnSpeed: 1.5
   invert: 0
-  useManualTilt: 0
-  manualTiltAngle: 0
-  currentAngle: 0
   platformPivot: {fileID: 0}
 --- !u!54 &1426989770
 Rigidbody:
