@@ -9,6 +9,9 @@ public class PlayerController : NetworkBehaviour
     // Referencia al Rigidbody para físicas y movimiento
     private Rigidbody rb;
 
+    // Referencia al Animator del modelo hijo (por ejemplo SK_Cat)
+    private Animator animator;
+
     // Velocidad de desplazamiento del jugador
     public float speed = 5f;
 
@@ -45,7 +48,14 @@ public class PlayerController : NetworkBehaviour
     // Sonido del salto
     private AudioSource jumpSound;
 
-    // Puntos acumulados del jugador sincronizados en red 
+    // Estado de animación calculado en el servidor y leído por todos (0 = parado, 0.5 = andar, 1 = correr)
+    private NetworkVariable<float> animSpeed = new NetworkVariable<float>(
+        0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    private NetworkVariable<bool> animGrounded = new NetworkVariable<bool>(
+        true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    // Puntos acumulados del jugador sincronizados en red
     public NetworkVariable<int> points = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     public NetworkVariable<int> teamId = new NetworkVariable<int>(1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -70,7 +80,7 @@ public class PlayerController : NetworkBehaviour
         points.Value += amount;
     }
 
-    // Reinicia los puntos SOLO al empezar una partida nueva.
+    // Reinicia los puntos SOLO al empezar una partida nueva
     public void ResetPoints()
     {
         if (!IsServer)
@@ -110,6 +120,7 @@ public class PlayerController : NetworkBehaviour
     {
         // Obtenemos los componentes del jugador
         rb = GetComponent<Rigidbody>();
+        animator = GetComponentInChildren<Animator>();
         jumpSound = GetComponent<AudioSource>();
 
         if (playerCamera == null)
@@ -126,6 +137,12 @@ public class PlayerController : NetworkBehaviour
         if (rb != null)
         {
             rb.isKinematic = !IsServer;
+        }
+
+        if (IsServer)
+        {
+            animSpeed.Value = 0f;
+            animGrounded.Value = true;
         }
     }
 
@@ -144,6 +161,13 @@ public class PlayerController : NetworkBehaviour
 
     private void Update()
     {
+        // Todos los jugadores (host y clientes) actualizan el Animator con los valores sincronizados
+        if (animator != null)
+        {
+            animator.SetFloat("Speed", animSpeed.Value);
+            animator.SetBool("Grounded", animGrounded.Value);
+        }
+
         // Solo el jugador dueño lee sus propias teclas
         if (!IsOwner)
         {
@@ -320,5 +344,11 @@ public class PlayerController : NetworkBehaviour
 
         // Evitamos rotaciones residuales no deseadas
         rb.angularVelocity = Vector3.zero;
+
+        // Actualizamos las variables de animación en el servidor para todos los clientes
+        bool moving = moveDirection.sqrMagnitude > 0.0001f;
+        bool running = isSprinting || superSpeedBonus > 0f;
+        animSpeed.Value = moving ? (running ? 1f : 0.5f) : 0f;
+        animGrounded.Value = IsGrounded();
     }
 }

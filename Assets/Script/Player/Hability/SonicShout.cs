@@ -2,10 +2,6 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>
-/// Al pulsar E: enciende el visual del grito en todos los clientes y,
-/// en el servidor, empuja con fuerza todo lo que tenga Rigidbody dentro del radio.
-/// </summary>
 public class SonicShout : NetworkBehaviour
 {
     [Tooltip("Cuánto tiempo dura el grito y se ve el efecto")]
@@ -20,7 +16,14 @@ public class SonicShout : NetworkBehaviour
     [Tooltip("Arrastra aquí el objeto visual (ShoutVisual)")]
     public GameObject shoutAreaVisual;
 
+    private Animator animator;
     private float timer;
+
+    private void Awake()
+    {
+        // Buscamos el Animator del personaje
+        animator = GetComponentInChildren<Animator>();
+    }
 
     private void Update()
     {
@@ -41,6 +44,7 @@ public class SonicShout : NetworkBehaviour
 
         timer = duration;
         SetVisualClientRpc(true);
+        PlayRoarClientRpc();
     }
 
     [ClientRpc]
@@ -49,6 +53,15 @@ public class SonicShout : NetworkBehaviour
         if (shoutAreaVisual != null)
         {
             shoutAreaVisual.SetActive(active);
+        }
+    }
+
+    [ClientRpc]
+    private void PlayRoarClientRpc()
+    {
+        if (animator != null)
+        {
+            animator.SetTrigger("Roar");
         }
     }
 
@@ -63,7 +76,7 @@ public class SonicShout : NetworkBehaviour
             SetVisualClientRpc(false);
         }
 
-        // Empujamos todo lo que tenga Rigidbody dentro del radio.
+        // Empujamos todo lo que tenga Rigidbody dentro del radio
         Collider[] hits = Physics.OverlapSphere(transform.position, radius);
 
         Rigidbody ownRb = GetComponent<Rigidbody>();
