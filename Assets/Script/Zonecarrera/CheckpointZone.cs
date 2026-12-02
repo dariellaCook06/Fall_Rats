@@ -1,3 +1,4 @@
+
 using Unity.Netcode;
 using UnityEngine;
 
@@ -7,11 +8,10 @@ public class CheckpointZone : NetworkBehaviour
 
     private void Awake()
     {
-        // Buscamos el BoxCollider de la zona
+        // Comprobamos que el collider de la zona sea un trigger
         BoxCollider box = GetComponent<BoxCollider>();
         if (box != null)
         {
-            // Indicamos que el collider sea un trigger
             box.isTrigger = true;
         }
 
@@ -22,15 +22,26 @@ public class CheckpointZone : NetworkBehaviour
         }
     }
 
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        // Buscamos la zona de carrera si no está asignada
+        if (zoneCarrera == null)
+        {
+            zoneCarrera = FindFirstObjectByType<ZoneCarrera>();
+        }
+    }
+
     private void OnTriggerEnter(Collider other)
     {
-        // Comprobamos si podemos guardar el checkpoint
-        if (!IsServer || !other.CompareTag("Player") || zoneCarrera == null)
+        // Comprobamos que estemos en el servidor y que exista la zona
+        if (!IsServer || zoneCarrera == null)
         {
             return;
         }
 
-        // Buscamos el controlador del jugador
+        // Buscamos el PlayerController del jugador
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (player == null)
         {

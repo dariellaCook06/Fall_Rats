@@ -1,3 +1,4 @@
+
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -20,29 +21,25 @@ public class RodilloBajada : NetworkBehaviour
 
     private void Awake()
     {
-        // Comprobamos si tenemos el objeto del rodillo
-        if (cylinderObject == null)
-        {
-            return;
-        }
+        if (cylinderObject == null) return;
 
-        // Buscamos el Rigidbody del rodillo
+        // Configuramos el Rigidbody para mover el rodillo
         rb = cylinderObject.GetComponent<Rigidbody>();
-        ConfigureRigidbody();
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.useGravity = false;
+        }
     }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
-        // Comprobamos si somos el servidor
-        if (!IsServer)
-        {
-            return;
-        }
+        // Comprobamos que estemos en el servidor
+        if (!IsServer) return;
 
-        // Configuramos el Rigidbody e iniciamos el rodillo
-        ConfigureRigidbody();
+        // Iniciamos el movimiento del rodillo
         StartRoller();
     }
 
@@ -50,57 +47,36 @@ public class RodilloBajada : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Detenemos las corrutinas y el movimiento
+        // Limpiamos las corrutinas y los estados del rodillo
         StopAllCoroutines();
         isMoving = false;
         isWaiting = false;
     }
 
-    private void ConfigureRigidbody()
-    {
-        // Comprobamos si tenemos un Rigidbody
-        if (rb == null)
-        {
-            return;
-        }
-
-        // Configuramos el Rigidbody para moverlo manualmente
-        rb.isKinematic = true;
-        rb.useGravity = false;
-    }
-
     private void StartRoller()
     {
-        // Comprobamos si podemos iniciar el rodillo
-        if (!IsServer || cylinderObject == null || startPoint == null || endPoint == null)
-        {
-            return;
-        }
+        if (!IsServer || cylinderObject == null || startPoint == null || endPoint == null) return;
 
         // Colocamos el rodillo en el punto inicial
-        SetRollerPosition(startPoint.position);
+        cylinderObject.transform.position = startPoint.position;
+        if (rb != null)
+        {
+            rb.position = startPoint.position;
+        }
+
+        // Indicamos que el rodillo puede moverse
         isWaiting = false;
         isMoving = true;
     }
 
     private void FixedUpdate()
     {
-        // Comprobamos si el rodillo puede moverse
-        if (!IsServer || !isMoving || isWaiting || cylinderObject == null || endPoint == null)
-        {
-            return;
-        }
+        if (!IsServer || !isMoving || isWaiting || cylinderObject == null || endPoint == null) return;
 
-        // Calculamos la nueva posición y el giro del rodillo
         Vector3 currentPos = rb != null ? rb.position : cylinderObject.transform.position;
         Vector3 newPos = Vector3.MoveTowards(currentPos, endPoint.position, moveSpeed * Time.fixedDeltaTime);
-        float rollAngle = rollSpeed * Time.fixedDeltaTime;
 
-        // Direccion horizontal de avance (la altura de la rampa no influye en el eje de giro)
-        Vector3 travel = endPoint.position - currentPos;
-        travel.y = 0f;
-
-        // Movemos el rodillo
+        // Movemos el rodillo hacia el punto final
         if (rb != null)
         {
             rb.MovePosition(newPos);
@@ -110,13 +86,14 @@ public class RodilloBajada : NetworkBehaviour
             cylinderObject.transform.position = newPos;
         }
 
-        // Rodamos sobre el eje horizontal perpendicular al avance (up x direccion).
-        // Asi el cilindro rueda siempre en el sentido en el que se desplaza,
-        // sin depender de como venga orientado el modelo del rodillo.
-        if (travel.sqrMagnitude > 0.0001f)
+        // Calculamos la dirección del movimiento para hacer girar el rodillo
+        Vector3 horizontalMove = endPoint.position - currentPos;
+        horizontalMove.y = 0f;
+
+        if (horizontalMove.sqrMagnitude > 0.0001f)
         {
-            Vector3 rollAxis = Vector3.Cross(Vector3.up, travel.normalized);
-            Quaternion rollStep = Quaternion.AngleAxis(rollAngle, rollAxis);
+            Vector3 rollAxis = Vector3.Cross(Vector3.up, horizontalMove.normalized);
+            Quaternion rollStep = Quaternion.AngleAxis(rollSpeed * Time.fixedDeltaTime, rollAxis);
 
             if (rb != null)
             {
@@ -132,30 +109,20 @@ public class RodilloBajada : NetworkBehaviour
         if (Vector3.Distance(newPos, endPoint.position) <= 0.05f)
         {
             isMoving = false;
-            StartCoroutine(RespawnAfterDelay());
-        }
-    }
 
-    private void SetRollerPosition(Vector3 targetPos)
-    {
-        // Colocamos el rodillo en la posición indicada
-        if (rb != null)
-        {
-            rb.position = targetPos;
-        }
-        else
-        {
-            cylinderObject.transform.position = targetPos;
+            // Esperamos antes de volver a colocar el rodillo
+            StartCoroutine(RespawnAfterDelay());
         }
     }
 
     private IEnumerator RespawnAfterDelay()
     {
-        // Esperamos antes de volver a colocar el rodillo
         isWaiting = true;
+
+        // Esperamos el tiempo indicado antes de volver al inicio
         yield return new WaitForSeconds(respawnDelay);
 
-        // Iniciamos de nuevo el movimiento
+        // Volvemos a iniciar el movimiento del rodillo
         StartRoller();
     }
 }

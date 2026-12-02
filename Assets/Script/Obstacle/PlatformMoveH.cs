@@ -23,7 +23,7 @@ public class PlatformMoveH : NetworkBehaviour
         // Limpiamos la lista de jugadores
         playersOnTop.Clear();
 
-        // Configuramos el Rigidbody para girar la plataforma manualmente
+        // Configuramos el Rigidbody para moverlo desde el servidor
         if (rb != null)
         {
             rb.isKinematic = true;
@@ -35,90 +35,71 @@ public class PlatformMoveH : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Limpiamos la lista de jugadores
+        // Limpiamos la lista al desaparecer de la red
         playersOnTop.Clear();
     }
 
     private void FixedUpdate()
     {
-        // Sin Rigidbody no hay nada que girar
-        if (rb == null)
-        {
-            return;
-        }
+        // Comprobamos que exista el Rigidbody
+        if (rb == null) return;
 
-        // En una partida de red solo gira el servidor.
-        // Si estamos probando en el editor sin iniciar Host (o el objeto todavia no esta spawneado),
-        // giramos en local para poder verlo funcionar.
+        // Comprobamos que solo el servidor controle el giro en red
+        // Si no hay sesión de red, permitimos probarlo en local
         bool haySesionDeRed = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        if (haySesionDeRed && IsSpawned && !IsServer)
-        {
-            return;
-        }
+        if (haySesionDeRed && IsSpawned && !IsServer) return;
 
-        // Indicamos el sentido del giro
-        float dir = 1f;
-        if (invertDirection)
-        {
-            dir = -1f;
-        }
-
-        // Calculamos el giro de la plataforma
+        // Calculamos la dirección y el giro
+        float dir = invertDirection ? -1f : 1f;
         Quaternion step = Quaternion.Euler(0f, spinSpeed * dir * Time.fixedDeltaTime, 0f);
         Vector3 pivot = rb.position;
 
         // Giramos la plataforma
         rb.MoveRotation(rb.rotation * step);
 
-        // Recorremos los jugadores que están encima de la plataforma
+        // Movemos también a los jugadores que están encima
         for (int i = playersOnTop.Count - 1; i >= 0; i--)
         {
             Rigidbody playerRb = playersOnTop[i];
 
-            // Comprobamos si el jugador sigue existiendo
+            // Eliminamos los jugadores que ya no existen
             if (playerRb == null)
             {
                 playersOnTop.RemoveAt(i);
                 continue;
             }
 
-            // Comprobamos si el Rigidbody permite el movimiento
-            if (playerRb.isKinematic)
-            {
-                continue;
-            }
+            // No movemos jugadores con Rigidbody cinemático
+            if (playerRb.isKinematic) continue;
 
             // Calculamos la nueva posición del jugador según el giro
             Vector3 offset = playerRb.position - pivot;
             Vector3 targetPos = pivot + (step * offset);
             targetPos.y = playerRb.position.y;
 
-            // Movemos al jugador junto con la plataforma
+            // Aplicamos el movimiento al jugador
             playerRb.MovePosition(targetPos);
         }
     }
 
     private void OnCollisionEnter(Collision collision)
     {
-        // Comprobamos si somos el servidor y si hemos tocado un jugador
-        if (!IsServer || !collision.gameObject.CompareTag("Player"))
-        {
-            return;
-        }
+        // Comprobamos que sea el servidor y que sea un jugador
+        if (!IsServer || !collision.gameObject.CompareTag("Player")) return;
 
         // Buscamos el Rigidbody del jugador
-        Rigidbody playerRb = collision.rigidbody;
-        if (playerRb == null)
-        {
-            return;
-        }
+        Rigidbody playerRb = collision.rigidbody != null
+            ? collision.rigidbody
+            : collision.collider.GetComponentInParent<Rigidbody>();
 
-        // Comprobamos si el contacto se ha producido por la parte superior
+        if (playerRb == null) return;
+
+        // Comprobamos si el jugador ha pisado la parte superior
         for (int i = 0; i < collision.contactCount; i++)
         {
             if (collision.GetContact(i).normal.y < -0.5f)
             {
-                // Añadimos al jugador a la lista si todavía no está
+                // Añadimos al jugador si todavía no está en la lista
                 if (!playersOnTop.Contains(playerRb))
                 {
                     playersOnTop.Add(playerRb);
@@ -130,34 +111,38 @@ public class PlatformMoveH : NetworkBehaviour
 
     private void OnCollisionExit(Collision collision)
     {
-        // Comprobamos si somos el servidor y tenemos el Rigidbody del jugador
-        if (!IsServer || collision.rigidbody == null)
-        {
-            return;
-        }
+        // Comprobamos que solo el servidor gestione la salida
+        if (!IsServer) return;
+
+        // Buscamos el Rigidbody del jugador
+        Rigidbody playerRb = collision.rigidbody != null
+            ? collision.rigidbody
+            : collision.collider.GetComponentInParent<Rigidbody>();
 
         // Quitamos al jugador de la lista
-        playersOnTop.Remove(collision.rigidbody);
+        if (playerRb != null)
+        {
+            playersOnTop.Remove(playerRb);
+        }
     }
 
     [ServerRpc(RequireOwnership = false)]
     public void SetSpinServerRpc(float newSpeed)
     {
-        // Comprobamos si somos el servidor
-        if (!IsServer)
-        {
-            return;
-        }
+        // Comprobamos que la llamada se ejecute en el servidor
+        if (!IsServer) return;
 
-        // Actualizamos la velocidad del giro y avisamos a los clientes
+        // Actualizamos la velocidad del giro
         spinSpeed = newSpeed;
+
+        // Avisamos a los clientes del cambio
         SpinChangedClientRpc(spinSpeed);
     }
 
     [ClientRpc]
     private void SpinChangedClientRpc(float currentSpeed)
     {
-        // Mostramos la velocidad actual del giro
+        // Mostramos la nueva velocidad del giro
         Debug.Log($"Giro horizontal a {currentSpeed}");
     }
 }

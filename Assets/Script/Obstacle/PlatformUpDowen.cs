@@ -20,10 +20,10 @@ public class PlatformUpDowen : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        // Reiniciamos el tiempo
+        // Reiniciamos el temporizador
         timer = 0f;
 
-        // Configuramos el Rigidbody para mover la plataforma manualmente
+        // Configuramos el Rigidbody para moverlo desde el servidor
         if (rb != null)
         {
             rb.isKinematic = true;
@@ -35,27 +35,24 @@ public class PlatformUpDowen : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Reiniciamos el tiempo al salir de la red
+        // Reiniciamos el temporizador al desaparecer de la red
         timer = 0f;
     }
 
     private void FixedUpdate()
     {
-        // Comprobamos si somos el servidor y tenemos el Rigidbody
-        if (!IsServer || rb == null)
-        {
-            return;
-        }
+        // Comprobamos que solo el servidor controle el movimiento
+        if (!IsServer || rb == null) return;
 
-        // Calculamos el movimiento de subida y bajada
+        // Calculamos el avance del movimiento
         timer += Time.fixedDeltaTime * speed;
         float t = Mathf.PingPong(timer, 1f);
+
+        // Calculamos la altura actual de la plataforma
         float targetY = Mathf.Lerp(bottomY, topY, t);
 
-        // Calculamos la nueva posición de la plataforma
+        // Aplicamos la nueva posición
         Vector3 newPosition = new Vector3(rb.position.x, targetY, rb.position.z);
-
-        // Movemos la plataforma a la nueva posición
         rb.MovePosition(newPosition);
     }
 }

@@ -1,22 +1,18 @@
+
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
 public class SuperSpeedPlayyer : NetworkBehaviour
 {
-    // Tiempo máximo en segundos para aparecer entre 0 y 10
     public float maxSpawnDelay = 10f;
 
-    // Velocidad extra que suma al movimiento del jugador
     public float extraSpeed = 6f;
 
-    // Duración de la supervelocidad al recogerlo dura 20 s
     public float buffDuration = 20f;
 
-    // Cubo hijo con BoxCollider en Is Trigger
     public Collider triggerCube;
 
-    // Objeto visual del power-up
     public GameObject visualObject;
 
     private bool hasSpawnedOnce = false;
@@ -25,10 +21,9 @@ public class SuperSpeedPlayyer : NetworkBehaviour
 
     private void Awake()
     {
-        // Comprobamos si tiene un cubo trigger asignado
+        // Añadimos el script al collider para detectar al jugador
         if (triggerCube != null && triggerCube.GetComponent<SpeedTriggerChild>() == null)
         {
-            // Añadimos el script para detectar al jugador
             SpeedTriggerChild childRelay = triggerCube.gameObject.AddComponent<SpeedTriggerChild>();
             childRelay.parentPickup = this;
         }
@@ -38,90 +33,86 @@ public class SuperSpeedPlayyer : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        // Ocultamos el power-up al empezar
+        // Ocultamos el power-up al iniciar
         SetPickupState(false);
 
-        // Comprobamos si somos el servidor
+        // Comprobamos que estemos en el servidor
         if (IsServer)
         {
-            // Indicamos cuándo aparecerá el power-up
+            // Iniciamos la aparición del power-up
             StartCoroutine(SpawnOnceRoutine());
         }
     }
 
+    public override void OnNetworkDespawn()
+    {
+        base.OnNetworkDespawn();
+
+        // Detenemos las corrutinas al salir de la red
+        StopAllCoroutines();
+    }
+
     private IEnumerator SpawnOnceRoutine()
     {
-        // Comprobamos si ya ha aparecido o ha sido recogido
+        // Comprobamos que el power-up no haya aparecido ni se haya recogido
         if (hasSpawnedOnce || alreadyCollected) yield break;
 
-        // Calculamos el tiempo aleatorio para aparecer
+        // Esperamos un tiempo aleatorio antes de aparecer
         float waitTime = Random.Range(0f, Mathf.Clamp(maxSpawnDelay, 0f, 10f));
         yield return new WaitForSeconds(waitTime);
 
-        // Comprobamos si ya ha aparecido o ha sido recogido
+        // Comprobamos que el power-up siga disponible
         if (hasSpawnedOnce || alreadyCollected) yield break;
 
-        // Indicamos que el power-up está activo
+        // Indicamos que el power-up ha aparecido y está activo
         hasSpawnedOnce = true;
         isActive = true;
 
-        // Mostramos el power-up a todos los jugadores
+        // Mostramos el power-up en servidor y clientes
         SetPickupStateClientRpc(true);
     }
 
     public void HandleChildTriggerEnter(Collider other)
     {
-        // Comprobamos si somos el servidor
+        // Comprobamos que estemos en el servidor
         if (!IsServer) return;
 
-        // Comprobamos si el power-up está disponible
+        // Comprobamos que el power-up esté disponible
         if (!isActive || alreadyCollected) return;
 
-        // Buscamos el controlador del jugador
+        // Buscamos el PlayerController del jugador
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (player == null) return;
 
-        // Indicamos que ya ha sido recogido
+        // Indicamos que el power-up ya se ha recogido
         alreadyCollected = true;
         isActive = false;
 
-        // Ocultamos el power-up a todos los jugadores
+        // Ocultamos el power-up en servidor y clientes
         SetPickupStateClientRpc(false);
 
-        // Activamos la supervelocidad del jugador
+        // Activamos la supervelocidad en el jugador
         player.ActivateSuperSpeed(extraSpeed, buffDuration);
-
-        // Indicamos a todos los jugadores que se ha activado
-        SuperSpeedActivatedClientRpc(player.NetworkObjectId, extraSpeed, buffDuration);
     }
 
-    [ClientRpc]
+    [Rpc(SendTo.ClientsAndHost)]
     private void SetPickupStateClientRpc(bool active)
     {
         // Actualizamos el estado del power-up
         SetPickupState(active);
     }
 
-    [ClientRpc]
-    private void SuperSpeedActivatedClientRpc(ulong playerNetworkId, float addedSpeed, float duration)
-    {
-        // Mostramos la información de la supervelocidad
-        Debug.Log($"Supervelocidad (+{addedSpeed}) durante {duration}s en jugador {playerNetworkId}");
-    }
-
     private void SetPickupState(bool active)
     {
-        // Comprobamos si tiene un objeto visual
+        // Mostramos u ocultamos el objeto visual
         if (visualObject != null)
         {
-            // Mostramos u ocultamos el power-up
             visualObject.SetActive(active);
         }
 
-        // Comprobamos si tiene un cubo trigger
+        // Activamos o desactivamos el collider
         if (triggerCube != null)
         {
-            // Activamos o desactivamos la recogida
             triggerCube.enabled = active;
         }
     }
@@ -132,10 +123,10 @@ public class SuperSpeedPlayyer : NetworkBehaviour
 
         private void OnTriggerEnter(Collider other)
         {
-            // Comprobamos si tiene el power-up principal
+            // Comprobamos que exista el power-up
             if (parentPickup != null)
             {
-                // Indicamos que el jugador ha entrado en el trigger
+                // Indicamos que un jugador ha entrado en el trigger
                 parentPickup.HandleChildTriggerEnter(other);
             }
         }
