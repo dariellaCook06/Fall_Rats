@@ -96,16 +96,36 @@ public class RodilloBajada : NetworkBehaviour
         Vector3 newPos = Vector3.MoveTowards(currentPos, endPoint.position, moveSpeed * Time.fixedDeltaTime);
         float rollAngle = rollSpeed * Time.fixedDeltaTime;
 
-        // Movemos y giramos el rodillo
+        // Direccion horizontal de avance (la altura de la rampa no influye en el eje de giro)
+        Vector3 travel = endPoint.position - currentPos;
+        travel.y = 0f;
+
+        // Movemos el rodillo
         if (rb != null)
         {
             rb.MovePosition(newPos);
-            rb.MoveRotation(rb.rotation * Quaternion.Euler(0f, rollAngle, 0f));
         }
         else
         {
             cylinderObject.transform.position = newPos;
-            cylinderObject.transform.Rotate(Vector3.up * rollAngle, Space.Self);
+        }
+
+        // Rodamos sobre el eje horizontal perpendicular al avance (up x direccion).
+        // Asi el cilindro rueda siempre en el sentido en el que se desplaza,
+        // sin depender de como venga orientado el modelo del rodillo.
+        if (travel.sqrMagnitude > 0.0001f)
+        {
+            Vector3 rollAxis = Vector3.Cross(Vector3.up, travel.normalized);
+            Quaternion rollStep = Quaternion.AngleAxis(rollAngle, rollAxis);
+
+            if (rb != null)
+            {
+                rb.MoveRotation(rollStep * rb.rotation);
+            }
+            else
+            {
+                cylinderObject.transform.rotation = rollStep * cylinderObject.transform.rotation;
+            }
         }
 
         // Comprobamos si el rodillo ha llegado al final
