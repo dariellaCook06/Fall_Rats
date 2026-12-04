@@ -1382,6 +1382,7 @@ MonoBehaviour:
   - FallCarrera
   rankingSceneName: ShowRanking
   lobbySceneName: Lobby
+  tieBreakSceneName: FallPlatform
 --- !u!4 &395813540
 Transform:
   m_ObjectHideFlags: 0

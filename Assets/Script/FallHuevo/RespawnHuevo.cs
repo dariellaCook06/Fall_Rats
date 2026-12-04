@@ -155,7 +155,7 @@ public class RespawnHuevo : NetworkBehaviour
             player.teamId.Value = teamNumber;
 
             // Buscamos el punto de aparición del equipo
-            Transform targetPoint = GetSpawnPointForTeam(teamNumber,team1Spawns,team2Spawns,ref team1Index,ref team2Index);
+            Transform targetPoint = GetSpawnPointForTeam(teamNumber, team1Spawns, team2Spawns, ref team1Index, ref team2Index);
 
             if (targetPoint != null)
             {
@@ -164,6 +164,9 @@ public class RespawnHuevo : NetworkBehaviour
                 Debug.Log($"Jugador {player.OwnerClientId} -> Equipo {teamNumber} en {targetPoint.name}");
             }
         }
+
+        // Repartimos los imanes de forma pareja entre ambos equipos en la escena del minijuego
+        PlayerMagnet.AssignBalancedMagnets(players);
     }
 
     private Transform GetSpawnPointForTeam(
