@@ -10,6 +10,7 @@ public class PlayerMagnet : NetworkBehaviour
     [SerializeField] private float magnetRadius = 5f;
     [SerializeField] private float pullSpeed = 8f;
     [SerializeField] private float pullDuration = 1.5f;
+    [SerializeField] private float stopDistance = 1.5f;
     [SerializeField] private string requiredSceneName = "FallAtrapaHuevo";
 
     [Header("Objetivos")]
@@ -68,6 +69,9 @@ public class PlayerMagnet : NetworkBehaviour
         Collider[] hits = Physics.OverlapSphere(transform.position, magnetRadius, pullableLayers);
         foreach (Collider hit in hits)
         {
+            // Ignorar cualquier collider de este mismo jugador.
+            // No basta con comparar hit.gameObject: el modelo (SK_Cat) tiene
+            // colliders propios en los huesos, y también hay que descartarlos.
             NetworkObject hitNetworkObject = hit.GetComponentInParent<NetworkObject>();
             if (hitNetworkObject != null && hitNetworkObject == NetworkObject)
             {
@@ -75,6 +79,13 @@ public class PlayerMagnet : NetworkBehaviour
             }
 
             if (!hit.CompareTag(eggTag) && !hit.CompareTag(playerTag)) continue;
+
+            // No traer los objetos hasta dentro del cuerpo del jugador,
+            // porque chocan con su cápsula y lo empujan.
+            if (Vector3.Distance(transform.position, hit.transform.position) <= stopDistance)
+            {
+                continue;
+            }
 
             Vector3 direction = (transform.position - hit.transform.position).normalized;
             Vector3 step = direction * pullSpeed * Time.fixedDeltaTime;

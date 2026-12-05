@@ -238,6 +238,12 @@ public class PlayerController : NetworkBehaviour
         {
             JumpServerRpc();
         }
+
+        // Si suelta Espacio mientras sube, el salto se corta y sale más bajo
+        if (Keyboard.current != null && Keyboard.current.spaceKey.wasReleasedThisFrame)
+        {
+            ReleaseJumpServerRpc();
+        }
     }
 
     [ServerRpc]
@@ -261,6 +267,19 @@ public class PlayerController : NetworkBehaviour
 
         // Intentamos ejecutar el salto si ya está en el suelo
         TryExecuteJump();
+    }
+
+    [ServerRpc]
+    private void ReleaseJumpServerRpc()
+    {
+        // Solo cortamos si de verdad está subiendo
+        if (rb == null || rb.linearVelocity.y <= 0f)
+        {
+            return;
+        }
+
+        // Mitad de velocidad vertical: pulsación corta = salto bajo
+        rb.linearVelocity = new Vector3(rb.linearVelocity.x, rb.linearVelocity.y * 0.5f, rb.linearVelocity.z);
     }
 
     // Comprueba de forma más estable si el jugador está tocando el suelo
