@@ -68,7 +68,12 @@ public class PlayerMagnet : NetworkBehaviour
         Collider[] hits = Physics.OverlapSphere(transform.position, magnetRadius, pullableLayers);
         foreach (Collider hit in hits)
         {
-            if (hit.gameObject == gameObject) continue;
+            NetworkObject hitNetworkObject = hit.GetComponentInParent<NetworkObject>();
+            if (hitNetworkObject != null && hitNetworkObject == NetworkObject)
+            {
+                continue;
+            }
+
             if (!hit.CompareTag(eggTag) && !hit.CompareTag(playerTag)) continue;
 
             Vector3 direction = (transform.position - hit.transform.position).normalized;
