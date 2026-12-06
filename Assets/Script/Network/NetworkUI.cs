@@ -137,6 +137,50 @@ public class NetworkUI : MonoBehaviour
         NetworkManager.Singleton.StartClient();
     }
 
+    public void LeaveLobby()
+    {
+        // Si no existe el NetworkManager, salimos para evitar errores
+        if (NetworkManager.Singleton == null)
+        {
+            return;
+        }
+
+        // Si estamos conectados (como host o cliente), cerramos la red
+        if (NetworkManager.Singleton.IsListening)
+        {
+            NetworkManager.Singleton.Shutdown();
+        }
+
+        // Decidimos a qué escena queremos volver
+        string escenaDestino = menuSceneName;
+
+        if (string.IsNullOrWhiteSpace(escenaDestino) || escenaDestino == "MainMenu")
+        {
+            escenaDestino = "Menu";
+        }
+        else
+        {
+            escenaDestino = escenaDestino.Trim();
+        }
+
+        // Comprobamos si ya estamos en esa escena
+        string escenaActual = SceneManager.GetActiveScene().name;
+        if (escenaActual == escenaDestino)
+        {
+            return;
+        }
+
+        // Si la escena existe en los Build Profiles, la cargamos
+        if (Application.CanStreamedLevelBeLoaded(escenaDestino))
+        {
+            SceneManager.LoadScene(escenaDestino, LoadSceneMode.Single);
+        }
+        else
+        {
+            Debug.LogWarning("La escena '" + escenaDestino + "' no está añadida a File -> Build Profiles");
+        }
+    }
+
     // Ponemos el nombre obligatorio
     private bool ValidarNombreObligatorio()
     {
@@ -229,9 +273,7 @@ public class NetworkUI : MonoBehaviour
                 panelConexion.SetActive(true);
             }
 
-            string targetScene = string.IsNullOrWhiteSpace(menuSceneName) || menuSceneName == "MainMenu"
-                ? "Menu"
-                : menuSceneName.Trim();
+            string targetScene = string.IsNullOrWhiteSpace(menuSceneName) || menuSceneName == "MainMenu" ? "Menu" : menuSceneName.Trim();
 
             if (SceneManager.GetActiveScene().name != targetScene)
             {
