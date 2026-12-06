@@ -46,8 +46,7 @@ public class PlatformMoveH : NetworkBehaviour
 
         // Comprobamos que solo el servidor controle el giro en red
         // Si no hay sesión de red, permitimos probarlo en local
-        bool haySesionDeRed = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        if (haySesionDeRed && IsSpawned && !IsServer) return;
+        if (IsSpawned && !IsServer) return;
 
         // Calculamos la dirección y el giro
         float dir = invertDirection ? -1f : 1f;
@@ -77,15 +76,19 @@ public class PlatformMoveH : NetworkBehaviour
             Vector3 targetPos = pivot + (step * offset);
             targetPos.y = playerRb.position.y;
 
+            PlayerController player = playerRb.GetComponent<PlayerController>();
+            if (player == null) continue;
+
             // Aplicamos el movimiento al jugador
-            playerRb.MovePosition(targetPos);
+            player.AddPlatformVelocity((targetPos - playerRb.position) / Time.fixedDeltaTime);
         }
     }
 
     private void OnCollisionEnter(Collision collision)
     {
         // Comprobamos que sea el servidor y que sea un jugador
-        if (!IsServer || !collision.gameObject.CompareTag("Player")) return;
+        if (IsSpawned && !IsServer) return;
+        if (!collision.gameObject.CompareTag("Player")) return;
 
         // Buscamos el Rigidbody del jugador
         Rigidbody playerRb = collision.rigidbody != null
@@ -112,7 +115,7 @@ public class PlatformMoveH : NetworkBehaviour
     private void OnCollisionExit(Collision collision)
     {
         // Comprobamos que solo el servidor gestione la salida
-        if (!IsServer) return;
+        if (IsSpawned && !IsServer) return;
 
         // Buscamos el Rigidbody del jugador
         Rigidbody playerRb = collision.rigidbody != null

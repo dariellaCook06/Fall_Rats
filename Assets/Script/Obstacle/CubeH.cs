@@ -76,8 +76,11 @@ public class CubeH : NetworkBehaviour
             Vector3 targetPos = pivot + (rotStep * offset);
             targetPos.y = playerRb.position.y;
 
+            PlayerController player = playerRb.GetComponent<PlayerController>();
+            if (player == null) continue;
+
             // Aplicamos el movimiento
-            playerRb.MovePosition(targetPos);
+            player.AddPlatformVelocity((targetPos - playerRb.position) / Time.fixedDeltaTime);
         }
     }
 

@@ -1,4 +1,5 @@
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 public class TeleportLost : NetworkBehaviour
@@ -28,7 +29,17 @@ public class TeleportLost : NetworkBehaviour
             rb.position = targetPos;
         }
 
-        // Actualizamos el Transform en el servidor para que NetworkTransform lo replique
-        player.transform.position = targetPos;
+        NetworkTransform networkTransform = player.GetComponent<NetworkTransform>();
+        if (networkTransform != null)
+        {
+            networkTransform.Teleport(targetPos, player.transform.rotation, player.transform.localScale);
+        }
+        else
+        {
+            // Actualizamos el Transform en el servidor para que NetworkTransform lo replique
+            player.transform.position = targetPos;
+        }
+
+        player.ResetExternalVelocity();
     }
 }

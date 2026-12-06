@@ -75,7 +75,11 @@ public class PlatformMoveRL : NetworkBehaviour
         // Movemos al jugador junto con la plataforma
         if (playerRb != null && !playerRb.isKinematic)
         {
-            playerRb.MovePosition(playerRb.position + moveDelta);
+            PlayerController player = playerRb.GetComponent<PlayerController>();
+            if (player != null)
+            {
+                player.AddPlatformVelocity(moveDelta / Time.fixedDeltaTime);
+            }
         }
     }
 

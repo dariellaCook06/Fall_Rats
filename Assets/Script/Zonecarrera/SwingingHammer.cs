@@ -1,4 +1,4 @@
-
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -12,8 +12,10 @@ public class SwingingHammer : NetworkBehaviour
     public bool canHitPlayers = true;
     public float pushForce = 12f;
     public float upwardPush = 0.35f;
+    public float hitCooldown = 0.2f;
 
     private Rigidbody rb;
+    private readonly Dictionary<ulong, float> lastHitTimes = new Dictionary<ulong, float>();
 
     private void Awake()
     {
@@ -27,22 +29,10 @@ public class SwingingHammer : NetworkBehaviour
         }
     }
 
-    private bool CanRunServerLogic()
-    {
-        // Comprobamos si hay una sesión de red activa
-        bool hasNetworkSession = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        if (!hasNetworkSession || !IsSpawned)
-        {
-            return true;
-        }
-
-        // Indicamos que solo el servidor puede ejecutar la lógica en red
-        return IsServer;
-    }
-
     private void FixedUpdate()
     {
-        if (rb == null || !CanRunServerLogic()) return;
+        if (rb == null) return;
+        if (IsSpawned && !IsServer) return;
 
         // Indicamos la dirección del giro
         float dir = invertDirection ? -1f : 1f;
@@ -55,22 +45,36 @@ public class SwingingHammer : NetworkBehaviour
     private void OnCollisionEnter(Collision collision)
     {
         // Comprobamos si el martillo puede golpear al jugador
-        if (!canHitPlayers || !CanRunServerLogic()) return;
+        if (!canHitPlayers) return;
+        if (IsSpawned && !IsServer) return;
 
         // Buscamos el Rigidbody del jugador
         Rigidbody playerRb = collision.collider.GetComponentInParent<Rigidbody>();
         if (playerRb == null || playerRb.isKinematic) return;
 
+        PlayerController player = playerRb.GetComponent<PlayerController>();
+        if (player == null || !player.IsSpawned) return;
+
+        ulong clientId = player.OwnerClientId;
+
+        if (lastHitTimes.TryGetValue(clientId, out float lastHit) &&
+            Time.time - lastHit < hitCooldown)
+        {
+            return;
+        }
+
+        lastHitTimes[clientId] = Time.time;
+
         // Calculamos la dirección del empujón
-        Vector3 pushDir = collision.transform.position - transform.position;
+        Vector3 pushDir = player.transform.position - transform.position;
         pushDir.y = 0f;
         if (pushDir.sqrMagnitude > 0.0001f)
         {
             pushDir.Normalize();
         }
-        pushDir.y = upwardPush;
 
         // Aplicamos el empujón al jugador
+        pushDir.y = upwardPush;
         playerRb.AddForce(pushDir * pushForce, ForceMode.Impulse);
     }
 }

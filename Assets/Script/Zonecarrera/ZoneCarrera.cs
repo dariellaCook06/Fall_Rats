@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 public class ZoneCarrera : NetworkBehaviour
@@ -90,8 +91,18 @@ public class ZoneCarrera : NetworkBehaviour
             rb.position = targetPos;
         }
 
-        // Actualizamos el Transform en el servidor para que NetworkTransform lo sincronice
-        player.transform.position = targetPos;
+        NetworkTransform networkTransform = player.GetComponent<NetworkTransform>();
+        if (networkTransform != null)
+        {
+            networkTransform.Teleport(targetPos, player.transform.rotation, player.transform.localScale);
+        }
+        else
+        {
+            // Actualizamos el Transform en el servidor para que NetworkTransform lo sincronice
+            player.transform.position = targetPos;
+        }
+
+        player.ResetExternalVelocity();
     }
 
     private void OnTriggerEnter(Collider other)

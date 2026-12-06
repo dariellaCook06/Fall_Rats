@@ -1,4 +1,5 @@
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 public class KillCube : NetworkBehaviour
@@ -85,10 +86,20 @@ public class KillCube : NetworkBehaviour
                     playerRb.angularVelocity = Vector3.zero;
                 }
 
-                playerRb.MovePosition(targetPos);
+                playerRb.position = targetPos;
             }
 
-            player.transform.position = targetPos;
+            NetworkTransform networkTransform = player.GetComponent<NetworkTransform>();
+            if (networkTransform != null)
+            {
+                networkTransform.Teleport(targetPos, player.transform.rotation, player.transform.localScale);
+            }
+            else
+            {
+                player.transform.position = targetPos;
+            }
+
+            player.ResetExternalVelocity();
         }
 
         // Avisamos a los clientes de que el jugador ha vuelto al checkpoint

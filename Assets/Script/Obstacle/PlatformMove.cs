@@ -52,8 +52,7 @@ public class PlatformMove : NetworkBehaviour
         if (rb == null) return;
 
         // Comprobamos que solo el servidor controle el movimiento en red
-        bool haySesionDeRed = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        if (haySesionDeRed && IsSpawned && !IsServer) return;
+        if (IsSpawned && !IsServer) return;
 
         // Calculamos el ángulo y la nueva posición de la plataforma
         angle += speed * Time.fixedDeltaTime;
@@ -85,20 +84,18 @@ public class PlatformMove : NetworkBehaviour
             if (playerRb.linearVelocity.y > 0.2f) continue;
             if (saltoInicial) continue;
 
+            PlayerController player = playerRb.GetComponent<PlayerController>();
+            if (player == null) continue;
+
             // Sumamos la velocidad de la plataforma a la del jugador
-            Vector3 v = playerRb.linearVelocity;
-            playerRb.linearVelocity = new Vector3(
-                v.x + platformVelocity.x,
-                v.y,
-                v.z + platformVelocity.z);
+            player.AddPlatformVelocity(platformVelocity);
         }
     }
 
     private void OnCollisionEnter(Collision collision)
     {
         // Comprobamos que solo el servidor gestione las colisiones en red
-        bool haySesionDeRed = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        if (haySesionDeRed && IsSpawned && !IsServer) return;
+        if (IsSpawned && !IsServer) return;
 
         // Comprobamos que el objeto sea un jugador
         if (!collision.gameObject.CompareTag("Player")) return;
@@ -125,8 +122,7 @@ public class PlatformMove : NetworkBehaviour
     private void OnCollisionExit(Collision collision)
     {
         // Comprobamos que solo el servidor gestione la salida en red
-        bool haySesionDeRed = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        if (haySesionDeRed && IsSpawned && !IsServer) return;
+        if (IsSpawned && !IsServer) return;
 
         // Buscamos el Rigidbody del jugador
         Rigidbody playerRb = collision.rigidbody != null

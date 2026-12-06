@@ -3,6 +3,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 public class PlayerController : NetworkBehaviour
 {
@@ -33,10 +34,20 @@ public class PlayerController : NetworkBehaviour
     // Pequeño margen (en segundos) para recordar una pulsación de salto justo antes de tocar el suelo
     public float jumpBufferTime = 0.15f;
 
+    public float knockbackDamping = 10f;
+    public float maxKnockbackSpeed = 14f;
+    public float knockbackControl = 0.35f;
+    public float knockbackDuration = 0.25f;
+
     public Camera playerCamera;
 
     private Vector3 moveDirection;
     private bool isSprinting;
+
+    private Vector3 externalVelocity;
+    private Vector3 platformVelocity;
+    private float knockbackTimer;
+    private float inputSendTimer;
 
     // Velocidad extra por power-up de supervelocidad (solo en el servidor)
     [SerializeField] private float superSpeedBonus = 0f;
@@ -94,7 +105,7 @@ public class PlayerController : NetworkBehaviour
     // Activa la supervelocidad durante unos segundos en el servidor
     public void ActivateSuperSpeed(float bonus, float duration)
     {
-        if (!IsServer)
+        if (!IsServer || SceneManager.GetActiveScene().name != "FallCarrera")
         {
             return;
         }
@@ -144,6 +155,8 @@ public class PlayerController : NetworkBehaviour
             animSpeed.Value = 0f;
             animGrounded.Value = true;
         }
+
+        ResetExternalVelocity();
     }
 
     public override void OnNetworkDespawn()
@@ -157,6 +170,7 @@ public class PlayerController : NetworkBehaviour
         }
 
         superSpeedBonus = 0f;
+        ResetExternalVelocity();
     }
 
     private void Update()
@@ -231,7 +245,12 @@ public class PlayerController : NetworkBehaviour
         }
 
         // Enviamos la dirección y si quiere correr al servidor
-        SubmitInputServerRpc(dir, wantsSprint);
+        inputSendTimer -= Time.deltaTime;
+        if (inputSendTimer <= 0f)
+        {
+            inputSendTimer = 1f / 30f;
+            SubmitInputServerRpc(dir, wantsSprint);
+        }
 
         // Si pulsa Espacio, pedimos al servidor validar el salto
         if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
@@ -327,12 +346,64 @@ public class PlayerController : NetworkBehaviour
         }
     }
 
-    private void FixedUpdate()
+    public void ApplyKnockback(Vector3 direction, float force, float upwardForce = 0f)
     {
-        // Solo el servidor aplica la física autoritativa
+        if (!IsServer || rb == null)
+        {
+            return;
+        }
+
+        Vector3 flat = new Vector3(direction.x, 0f, direction.z);
+
+        if (flat.sqrMagnitude > 0.0001f && force > 0f)
+        {
+            force = Mathf.Min(force, maxKnockbackSpeed);
+            rb.AddForce(flat.normalized * force, ForceMode.Impulse);
+        }
+
+        if (upwardForce > 0f)
+        {
+            upwardForce = Mathf.Min(upwardForce, maxKnockbackSpeed);
+            rb.AddForce(Vector3.up * upwardForce, ForceMode.Impulse);
+        }
+
+        knockbackTimer = Mathf.Max(knockbackTimer, knockbackDuration);
+    }
+
+    public void AddPlatformVelocity(Vector3 velocity)
+    {
         if (!IsServer)
         {
             return;
+        }
+
+        platformVelocity += new Vector3(velocity.x, 0f, velocity.z);
+    }
+
+    public void ResetExternalVelocity()
+    {
+        externalVelocity = Vector3.zero;
+        platformVelocity = Vector3.zero;
+        knockbackTimer = 0f;
+    }
+
+    private void FixedUpdate()
+    {
+        // Solo el servidor aplica la física autoritativa
+        if (!IsServer || rb == null)
+        {
+            return;
+        }
+
+        if (superSpeedBonus > 0f && SceneManager.GetActiveScene().name != "FallCarrera")
+        {
+            if (superSpeedRoutine != null)
+            {
+                StopCoroutine(superSpeedRoutine);
+                superSpeedRoutine = null;
+            }
+
+            superSpeedBonus = 0f;
         }
 
         // Actualizamos el buffer de salto y comprobamos si ahora sí toca el suelo
@@ -343,10 +414,20 @@ public class PlayerController : NetworkBehaviour
         }
 
         float currentSpeed = speed + (isSprinting ? sprintBonus : 0f) + superSpeedBonus;
-        Vector3 targetVelocity = moveDirection * currentSpeed;
+
+        float control = knockbackTimer > 0f ? knockbackControl : 1f;
+        Vector3 inputVelocity = moveDirection * currentSpeed * control;
+        Vector3 external = externalVelocity + platformVelocity;
+
+        Vector3 horizontal = new Vector3(
+            inputVelocity.x + external.x,
+            0f,
+            inputVelocity.z + external.z);
+
+        horizontal = Vector3.ClampMagnitude(horizontal, currentSpeed + maxKnockbackSpeed);
 
         // Mantenemos la velocidad vertical y aplicamos X y Z
-        rb.linearVelocity = new Vector3(targetVelocity.x, rb.linearVelocity.y, targetVelocity.z);
+        rb.linearVelocity = new Vector3(horizontal.x, rb.linearVelocity.y, horizontal.z);
 
         // Aplicamos gravedad extra al caer para evitar sensación flotante en el salto
         if (rb.linearVelocity.y < 0f && fallGravityMultiplier > 1f)
@@ -363,6 +444,15 @@ public class PlayerController : NetworkBehaviour
 
         // Evitamos rotaciones residuales no deseadas
         rb.angularVelocity = Vector3.zero;
+
+        externalVelocity = Vector3.MoveTowards(externalVelocity, Vector3.zero, knockbackDamping * Time.fixedDeltaTime);
+
+        if (knockbackTimer > 0f)
+        {
+            knockbackTimer -= Time.fixedDeltaTime;
+        }
+
+        platformVelocity = Vector3.zero;
 
         // Actualizamos las variables de animación en el servidor para todos los clientes
         bool moving = moveDirection.sqrMagnitude > 0.0001f;

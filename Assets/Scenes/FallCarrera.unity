@@ -5391,6 +5391,7 @@ MonoBehaviour:
   canHitPlayers: 1
   pushForce: 12
   upwardPush: 0.35
+  hitCooldown: 0.2
 --- !u!114 &411397327
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9309,6 +9310,7 @@ MonoBehaviour:
   canHitPlayers: 1
   pushForce: 12
   upwardPush: 0.35
+  hitCooldown: 0.2
 --- !u!114 &813007595
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12871,6 +12873,7 @@ MonoBehaviour:
   canHitPlayers: 1
   pushForce: 12
   upwardPush: 0.35
+  hitCooldown: 0.2
 --- !u!114 &993992120
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14049,6 +14052,7 @@ MonoBehaviour:
   canHitPlayers: 1
   pushForce: 12
   upwardPush: 0.35
+  hitCooldown: 0.2
 --- !u!114 &1136075511
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -25115,7 +25119,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2497589149295339156, guid: 79168fb3679447744b078aa724436b76, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 650.84
+      value: 643.2
       objectReference: {fileID: 0}
     - target: {fileID: 2497589149295339156, guid: 79168fb3679447744b078aa724436b76, type: 3}
       propertyPath: m_LocalPosition.z

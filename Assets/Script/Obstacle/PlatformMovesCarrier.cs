@@ -87,16 +87,20 @@ public class PlatformMovesCarrier : NetworkBehaviour
             Rigidbody playerRb = playersOnTop[i];
             if (playerRb == null || playerRb.isKinematic) continue;
 
+            PlayerController player = playerRb.GetComponent<PlayerController>();
+            if (player == null) continue;
+
             if (mode == MoveMode.Rotate)
             {
                 Vector3 offset = playerRb.position - rb.position;
                 Vector3 rotatedPos = rb.position + (stepRot * offset);
                 rotatedPos.y = playerRb.position.y;
-                playerRb.MovePosition(rotatedPos);
+
+                player.AddPlatformVelocity((rotatedPos - playerRb.position) / Time.fixedDeltaTime);
             }
             else
             {
-                playerRb.MovePosition(playerRb.position + moveDelta);
+                player.AddPlatformVelocity(moveDelta / Time.fixedDeltaTime);
             }
         }
     }

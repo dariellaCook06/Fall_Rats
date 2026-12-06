@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -74,6 +75,7 @@ public class SonicShout : NetworkBehaviour
         if (timer <= 0f)
         {
             SetVisualClientRpc(false);
+            return;
         }
 
         // Empujamos todo lo que tenga Rigidbody dentro del radio
@@ -81,8 +83,26 @@ public class SonicShout : NetworkBehaviour
 
         Rigidbody ownRb = GetComponent<Rigidbody>();
 
+        List<PlayerController> pushedPlayers = new List<PlayerController>();
+
         foreach (Collider hit in hits)
         {
+            if (hit == null) continue;
+
+            PlayerController player = hit.GetComponentInParent<PlayerController>();
+
+            if (player != null)
+            {
+                if (player.gameObject == gameObject) continue;
+                if (pushedPlayers.Contains(player)) continue;
+
+                pushedPlayers.Add(player);
+
+                Vector3 pushDir = player.transform.position - transform.position;
+                player.ApplyKnockback(pushDir, pushForce);
+                continue;
+            }
+
             Rigidbody targetRb = hit.attachedRigidbody;
 
             // No empujar al que grita
