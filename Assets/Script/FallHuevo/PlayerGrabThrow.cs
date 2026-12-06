@@ -1,4 +1,3 @@
-
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -32,13 +31,8 @@ public class PlayerGrabThrow : NetworkBehaviour
             // Comprobamos si el jugador no tiene ningún objeto
             if (currentGrabbable == null)
             {
-                // Buscamos el objeto libre más cercano
-                NetworkGrabbable target = FindClosestFreeGrabbable();
-                if (target != null)
-                {
-                    // Solicitamos recoger el objeto
-                    RequestGrabServerRpc(target.NetworkObjectId);
-                }
+                // El cliente solo solicita agarrar; el servidor busca el huevo
+                RequestGrabServerRpc();
             }
             else
             {
@@ -52,29 +46,57 @@ public class PlayerGrabThrow : NetworkBehaviour
         }
     }
 
-    private NetworkGrabbable FindClosestFreeGrabbable()
+    public override void OnNetworkDespawn()
     {
-        // Buscamos los objetos que están dentro del radio de recogida
+        base.OnNetworkDespawn();
+
+        if (!IsServer)
+            return;
+
+        // Si el jugador desaparece en el servidor, soltamos lo que lleve
+        ReleaseHeldGrabbablesOnServer();
+    }
+
+    private void ReleaseHeldGrabbablesOnServer()
+    {
+        if (NetworkManager.Singleton == null || playerNetObj == null)
+            return;
+
+        foreach (NetworkObject obj in NetworkManager.Singleton.SpawnManager.SpawnedObjects.Values)
+        {
+            if (obj == null)
+                continue;
+
+            NetworkGrabbable grabbable = obj.GetComponent<NetworkGrabbable>();
+            if (grabbable == null)
+                continue;
+
+            if (grabbable.currentHolderNetId.Value != playerNetObj.NetworkObjectId)
+                continue;
+
+            grabbable.ReleaseByServer();
+        }
+    }
+
+    private NetworkGrabbable FindClosestFreeGrabbableServer()
+    {
+        // La detección física se hace en el servidor
         Collider[] hits = Physics.OverlapSphere(transform.position, pickupRadius);
         NetworkGrabbable best = null;
         float bestDist = float.MaxValue;
 
-        // Recorremos los objetos encontrados
         foreach (Collider hit in hits)
         {
             if (hit == null)
-            {
                 continue;
-            }
 
-            // Buscamos el objeto que se puede recoger
             NetworkGrabbable grabbable = hit.GetComponentInParent<NetworkGrabbable>();
             if (grabbable == null || grabbable.isGrabbed.Value)
-            {
                 continue;
-            }
 
-            // Calculamos la distancia hasta el objeto
+            if (grabbable.NetworkObject == null || !grabbable.NetworkObject.IsSpawned)
+                continue;
+
             float dist = Vector3.Distance(transform.position, grabbable.transform.position);
             if (dist < bestDist)
             {
@@ -83,8 +105,28 @@ public class PlayerGrabThrow : NetworkBehaviour
             }
         }
 
-        // Devolvemos el objeto más cercano
         return best;
+    }
+
+    private bool IsPlayerHoldingGrabbableServer()
+    {
+        if (NetworkManager.Singleton == null || playerNetObj == null)
+            return false;
+
+        foreach (NetworkObject obj in NetworkManager.Singleton.SpawnManager.SpawnedObjects.Values)
+        {
+            if (obj == null)
+                continue;
+
+            NetworkGrabbable grabbable = obj.GetComponent<NetworkGrabbable>();
+            if (grabbable == null)
+                continue;
+
+            if (grabbable.currentHolderNetId.Value == playerNetObj.NetworkObjectId)
+                return true;
+        }
+
+        return false;
     }
 
     private bool TryGetGrabbable(ulong grabbableNetId, out NetworkGrabbable grabbable)
@@ -104,26 +146,21 @@ public class PlayerGrabThrow : NetworkBehaviour
     }
 
     [ServerRpc]
-    private void RequestGrabServerRpc(ulong grabbableNetId)
+    private void RequestGrabServerRpc()
     {
-        // Comprobamos si el objeto existe y está libre
-        if (!TryGetGrabbable(grabbableNetId, out NetworkGrabbable grabbable) || grabbable.isGrabbed.Value)
-        {
+        if (playerNetObj == null || IsPlayerHoldingGrabbableServer())
             return;
-        }
 
-        // Comprobamos la distancia entre el jugador y el objeto
-        float dist = Vector3.Distance(transform.position, grabbable.transform.position);
-        if (dist > pickupRadius + 1.5f)
-        {
+        // El servidor elige el huevo libre más cercano
+        NetworkGrabbable grabbable = FindClosestFreeGrabbableServer();
+        if (grabbable == null)
             return;
-        }
 
         // Comprobamos si se ha podido recoger el objeto
         if (grabbable.TryGrabByServer(playerNetObj))
         {
             // Confirmamos que el jugador ha recogido el objeto
-            ConfirmGrabClientRpc(grabbableNetId);
+            ConfirmGrabClientRpc(grabbable.NetworkObjectId);
         }
     }
 

@@ -24,6 +24,8 @@ public class NetworkGrabbable : NetworkBehaviour
     private Collider[] grabbableColliders;
     private Collider[] ignoredPlayerColliders;
 
+    private ulong holderClientId = ulong.MaxValue;
+
     private void Awake()
     {
         // Guardamos los componentes del objeto
@@ -32,6 +34,12 @@ public class NetworkGrabbable : NetworkBehaviour
 
         // Guardamos los colliders del objeto y sus hijos
         grabbableColliders = GetComponentsInChildren<Collider>(true);
+
+        // Si el dueño se desconecta, el objeto no se destruye
+        if (netObj != null)
+        {
+            netObj.DontDestroyWithOwner = true;
+        }
     }
 
     public override void OnNetworkSpawn()
@@ -40,6 +48,12 @@ public class NetworkGrabbable : NetworkBehaviour
 
         // Nos suscribimos a los cambios de estado de agarre
         isGrabbed.OnValueChanged += OnGrabbedChanged;
+
+        // El servidor escucha las desconexiones para soltar el objeto
+        if (IsServer && NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnected;
+        }
 
         // Aplicamos el estado inicial al entrar en red
         ApplyGrabbedState(isGrabbed.Value);
@@ -52,8 +66,25 @@ public class NetworkGrabbable : NetworkBehaviour
         // Nos desuscribimos para evitar fugas de memoria
         isGrabbed.OnValueChanged -= OnGrabbedChanged;
 
+        if (IsServer && NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
+        }
+
         // Restauramos las colisiones
         SetIgnorePlayerCollisions(null, false);
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (!IsServer)
+            return;
+
+        // Solo actuamos si el que se ha desconectado era el portador
+        if (holderClientId == ulong.MaxValue || holderClientId != clientId)
+            return;
+
+        ReleaseByServer();
     }
 
     private void OnGrabbedChanged(bool previousValue, bool newValue)
@@ -102,6 +133,7 @@ public class NetworkGrabbable : NetworkBehaviour
 
         // Transferimos la propiedad al jugador
         netObj.ChangeOwnership(playerNetObj.OwnerClientId);
+        holderClientId = playerNetObj.OwnerClientId;
 
         // Desactivamos físicas antes de emparentar
         rb.isKinematic = true;
@@ -112,6 +144,7 @@ public class NetworkGrabbable : NetworkBehaviour
         if (!netObj.TrySetParent(playerNetObj, false))
         {
             rb.isKinematic = false;
+            holderClientId = ulong.MaxValue;
             netObj.RemoveOwnership();
             return false;
         }
@@ -136,6 +169,7 @@ public class NetworkGrabbable : NetworkBehaviour
         // Quitamos el padre en red y actualizamos variables
         netObj.TryRemoveParent();
         currentHolderNetId.Value = ulong.MaxValue;
+        holderClientId = ulong.MaxValue;
         isGrabbed.Value = false;
 
         // Activamos física en servidor y limpiamos velocidades acumuladas
@@ -149,6 +183,25 @@ public class NetworkGrabbable : NetworkBehaviour
         rb.AddForce(impulse, ForceMode.Impulse);
 
         // Devolvemos la propiedad al servidor
+        netObj.RemoveOwnership();
+    }
+
+    public void ReleaseByServer()
+    {
+        // Suelta el objeto sin impulso, por ejemplo si el portador se desconecta
+        if (!IsServer || netObj == null)
+            return;
+
+        netObj.TryRemoveParent();
+        currentHolderNetId.Value = ulong.MaxValue;
+        holderClientId = ulong.MaxValue;
+        isGrabbed.Value = false;
+
+        rb.isKinematic = false;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+
+        // La propiedad vuelve al servidor
         netObj.RemoveOwnership();
     }
 
