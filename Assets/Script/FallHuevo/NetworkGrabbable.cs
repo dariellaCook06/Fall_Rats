@@ -1,4 +1,5 @@
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 public class NetworkGrabbable : NetworkBehaviour
 {
@@ -21,6 +22,7 @@ public class NetworkGrabbable : NetworkBehaviour
 
     private Rigidbody rb;
     private NetworkObject netObj;
+    private NetworkTransform networkTransform;
     private Collider[] grabbableColliders;
     private Collider[] ignoredPlayerColliders;
 
@@ -28,11 +30,9 @@ public class NetworkGrabbable : NetworkBehaviour
 
     private void Awake()
     {
-        // Guardamos los componentes del objeto
         rb = GetComponent<Rigidbody>();
         netObj = GetComponent<NetworkObject>();
-
-        // Guardamos los colliders del objeto y sus hijos
+        networkTransform = GetComponent<NetworkTransform>();
         grabbableColliders = GetComponentsInChildren<Collider>(true);
 
         // Si el dueño se desconecta, el objeto no se destruye
@@ -46,16 +46,13 @@ public class NetworkGrabbable : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        // Nos suscribimos a los cambios de estado de agarre
         isGrabbed.OnValueChanged += OnGrabbedChanged;
 
-        // El servidor escucha las desconexiones para soltar el objeto
         if (IsServer && NetworkManager.Singleton != null)
         {
             NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnected;
         }
 
-        // Aplicamos el estado inicial al entrar en red
         ApplyGrabbedState(isGrabbed.Value);
     }
 
@@ -63,7 +60,6 @@ public class NetworkGrabbable : NetworkBehaviour
     {
         base.OnNetworkDespawn();
 
-        // Nos desuscribimos para evitar fugas de memoria
         isGrabbed.OnValueChanged -= OnGrabbedChanged;
 
         if (IsServer && NetworkManager.Singleton != null)
@@ -71,7 +67,6 @@ public class NetworkGrabbable : NetworkBehaviour
             NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
         }
 
-        // Restauramos las colisiones
         SetIgnorePlayerCollisions(null, false);
     }
 
@@ -80,7 +75,6 @@ public class NetworkGrabbable : NetworkBehaviour
         if (!IsServer)
             return;
 
-        // Solo actuamos si el que se ha desconectado era el portador
         if (holderClientId == ulong.MaxValue || holderClientId != clientId)
             return;
 
@@ -89,7 +83,6 @@ public class NetworkGrabbable : NetworkBehaviour
 
     private void OnGrabbedChanged(bool previousValue, bool newValue)
     {
-        // Aplicamos el estado cuando cambia isGrabbed en red
         ApplyGrabbedState(newValue);
     }
 
@@ -99,16 +92,17 @@ public class NetworkGrabbable : NetworkBehaviour
 
         if (grabbed)
         {
-            // Al agarrar: cinemático y sin velocidades en servidor y clientes
             rb.isKinematic = true;
             rb.linearVelocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
 
-            // Colocamos el objeto en la posición local indicada
-            transform.localPosition = holdLocalPosition;
-            transform.localRotation = Quaternion.identity;
+            // Solo movemos el huevo cuando el parenting ya está aplicado
+            if (transform.parent != null)
+            {
+                transform.localPosition = holdLocalPosition;
+                transform.localRotation = Quaternion.identity;
+            }
 
-            // Evitamos colisiones con el jugador que lo lleva
             GameObject holderObj = GetHolderGameObject();
             if (holderObj != null)
             {
@@ -117,78 +111,73 @@ public class NetworkGrabbable : NetworkBehaviour
         }
         else
         {
-            // Restauramos colisiones al soltar
             SetIgnorePlayerCollisions(null, false);
-
-            // Solo el servidor activa la física dinámica; los clientes quedan cinemáticos
             rb.isKinematic = !IsServer;
         }
     }
 
     public bool TryGrabByServer(NetworkObject playerNetObj)
     {
-        // Solo el servidor valida y ejecuta el agarre
         if (!IsServer || isGrabbed.Value || playerNetObj == null || netObj == null)
             return false;
 
-        // Transferimos la propiedad al jugador
         netObj.ChangeOwnership(playerNetObj.OwnerClientId);
         holderClientId = playerNetObj.OwnerClientId;
 
-        // Desactivamos físicas antes de emparentar
         rb.isKinematic = true;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
-        // Emparentamos en red (requiere NetworkObject en el jugador)
+        Vector3 previousWorldPosition = transform.position;
+        Quaternion previousWorldRotation = transform.rotation;
+
+        transform.localPosition = holdLocalPosition;
+        transform.localRotation = Quaternion.identity;
+
         if (!netObj.TrySetParent(playerNetObj, false))
         {
+            transform.SetPositionAndRotation(previousWorldPosition, previousWorldRotation);
             rb.isKinematic = false;
             holderClientId = ulong.MaxValue;
             netObj.RemoveOwnership();
             return false;
         }
 
-        // Guardamos el ID del portador y marcamos como agarrado
         currentHolderNetId.Value = playerNetObj.NetworkObjectId;
         isGrabbed.Value = true;
 
-        // Colocamos en posición local (0, 0, 1)
-        transform.localPosition = holdLocalPosition;
-        transform.localRotation = Quaternion.identity;
+        // Forzamos que los clientes hagan snap sin interpolar desde la posición anterior
+        if (networkTransform != null && networkTransform.CanCommitToTransform)
+        {
+            networkTransform.Teleport(holdLocalPosition, Quaternion.identity, transform.localScale);
+        }
 
         return true;
     }
 
     public void ThrowByServer(Vector3 forwardDir)
     {
-        // Solo el servidor valida y ejecuta el lanzamiento
         if (!IsServer || !isGrabbed.Value || netObj == null)
             return;
 
-        // Quitamos el padre en red y actualizamos variables
         netObj.TryRemoveParent();
         currentHolderNetId.Value = ulong.MaxValue;
         holderClientId = ulong.MaxValue;
         isGrabbed.Value = false;
 
-        // Activamos física en servidor y limpiamos velocidades acumuladas
         rb.isKinematic = false;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
-        // Calculamos y aplicamos el impulso de lanzamiento
         Vector3 dir = forwardDir.sqrMagnitude > 0.001f ? forwardDir.normalized : transform.forward;
         Vector3 impulse = (dir * throwForwardForce) + (Vector3.up * throwUpwardForce);
         rb.AddForce(impulse, ForceMode.Impulse);
 
-        // Devolvemos la propiedad al servidor
         netObj.RemoveOwnership();
     }
 
     public void ReleaseByServer()
     {
-        // Suelta el objeto sin impulso, por ejemplo si el portador se desconecta
         if (!IsServer || netObj == null)
             return;
 
@@ -201,7 +190,6 @@ public class NetworkGrabbable : NetworkBehaviour
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
-        // La propiedad vuelve al servidor
         netObj.RemoveOwnership();
     }
 
