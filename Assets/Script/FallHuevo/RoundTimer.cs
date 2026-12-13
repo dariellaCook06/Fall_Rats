@@ -19,7 +19,7 @@ public class RoundTimer : NetworkBehaviour
     [Header("Puntos")]
     public int winnerPoints = 4;
     public int loserPoints = 2;
-    public float secondsBeforeNextScene = 4f;
+    public float secondsBeforeNextScene = 2f;
 
     [Header("Inicio del temporizador")]
     public LayerMask groundMask;

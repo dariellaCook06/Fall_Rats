@@ -9,7 +9,7 @@ public class ZonePoint : NetworkBehaviour
     [Header("Destino y ronda")]
     public Transform targetPoint;
     public NextMinigameLoader nextMinigameLoader;
-    public float delayBeforeNextScene = 3f;
+    public float delayBeforeNextScene = 2f;
 
     private readonly List<ulong> aliveClients = new List<ulong>();
     private bool roundFinished = false;

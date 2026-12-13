@@ -8,7 +8,7 @@ public class ZonePointCarrera : NetworkBehaviour
 {
     public NextMinigameLoader nextMinigameLoader;
     public Transform respawnFinish;
-    public float delayBeforeNextScene = 3f;
+    public float delayBeforeNextScene = 2f;
 
     [Header("Tiempo de la carrera")]
     public int raceSeconds = 120;

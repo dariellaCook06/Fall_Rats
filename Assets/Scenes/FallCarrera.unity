@@ -207,6 +207,10 @@ PrefabInstance:
       propertyPath: nextMinigameLoader
       value: 
       objectReference: {fileID: 156114681}
+    - target: {fileID: 7773337499649549957, guid: e6789a8135581a847b2df2f0e7bed75f, type: 3}
+      propertyPath: delayBeforeNextScene
+      value: 1.5
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
