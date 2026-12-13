@@ -4166,8 +4166,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FadeController
   fadeImage: {fileID: 1371360933}
-  duration: 0.4
+  duration: 1
   delayBeforeFadeIn: 0.2
+  connectBlackHold: 0.5
+  connectFadeOutDuration: 0.8
 --- !u!1 &1360589495
 GameObject:
   m_ObjectHideFlags: 0
