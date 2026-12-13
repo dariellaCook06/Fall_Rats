@@ -6,11 +6,12 @@ public class NumPlayerMax : NetworkBehaviour
 {
     [Header("UI")]
     public TextMeshProUGUI textoJugadores;
+    public GameObject botonDisconnect;
 
     [Header("Máximo de jugadores")]
     public int maxPlayers = 16;
 
-    private readonly NetworkVariable<int> jugadoresConectados = new NetworkVariable<int>(0,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+    private readonly NetworkVariable<int> jugadoresConectados = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     public override void OnNetworkSpawn()
     {
@@ -34,6 +35,11 @@ public class NumPlayerMax : NetworkBehaviour
         }
 
         ActualizarTexto(jugadoresConectados.Value);
+
+        if (botonDisconnect != null)
+        {
+            botonDisconnect.SetActive(true);
+        }
     }
 
     public override void OnNetworkDespawn()
@@ -44,6 +50,11 @@ public class NumPlayerMax : NetworkBehaviour
         {
             NetworkManager.OnClientConnectedCallback -= OnClienteConectado;
             NetworkManager.OnClientDisconnectCallback -= OnClienteDesconectado;
+        }
+
+        if (botonDisconnect != null)
+        {
+            botonDisconnect.SetActive(false);
         }
     }
 

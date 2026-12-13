@@ -19,6 +19,7 @@ public class StartScript : NetworkBehaviour
     private int readyCount = 0;
     private bool isReady = false;
     private bool isStarting = false;
+    private int lastTotal = -1;
 
     private void Awake()
     {
@@ -204,5 +205,21 @@ public class StartScript : NetworkBehaviour
         int total = NetworkManager.Singleton != null ? NetworkManager.Singleton.ConnectedClientsIds.Count : 0;
         if (playersCounterText != null)
             playersCounterText.text = $"{readyCount}/{total}";
+    }
+
+    void Update()
+    {
+        if (!IsServer || !IsSpawned || NetworkManager.Singleton == null)
+            return;
+
+        int total = NetworkManager.Singleton.ConnectedClientsIds.Count;
+
+        if (total == lastTotal)
+            return;
+
+        lastTotal = total;
+        readyCount = Mathf.Clamp(readyCount, 0, total);
+        bool canStart = total >= 2 && readyCount >= total;
+        SyncUIClientRpc(readyCount, total, canStart);
     }
 }
