@@ -26,6 +26,7 @@ public class FinalRanking : NetworkBehaviour
     public TextMeshProUGUI othersRankingText;
 
     public Button returnLobbyButton;
+    public GameObject textoEspera;
     public string lobbySceneName = "Lobby";
 
     public override void OnNetworkSpawn()
@@ -37,6 +38,17 @@ public class FinalRanking : NetworkBehaviour
         {
             returnLobbyButton.onClick.RemoveListener(OnReturnLobbyClicked);
             returnLobbyButton.onClick.AddListener(OnReturnLobbyClicked);
+        }
+
+        // El botón solo lo ve el host y el texto de espera solo los clientes
+        bool esHost = IsHost;
+        if (returnLobbyButton != null)
+        {
+            returnLobbyButton.gameObject.SetActive(esHost);
+        }
+        if (textoEspera != null)
+        {
+            textoEspera.SetActive(!esHost);
         }
 
         // Actualizamos el ranking al aparecer el objeto en la red

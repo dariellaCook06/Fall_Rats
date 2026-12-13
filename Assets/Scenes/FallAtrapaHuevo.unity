@@ -2268,7 +2268,7 @@ MonoBehaviour:
   resultText: {fileID: 123417689}
   winnerPoints: 4
   loserPoints: 2
-  secondsBeforeNextScene: 1.5
+  secondsBeforeNextScene: 3
   groundMask:
     serializedVersion: 2
     m_Bits: 0
