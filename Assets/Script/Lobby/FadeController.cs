@@ -22,6 +22,8 @@ public class FadeController : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        SetAlpha(0f);
     }
 
     private void Start()
@@ -42,7 +44,7 @@ public class FadeController : MonoBehaviour
 
     private void OnSceneEvent(SceneEvent e)
     {
-        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+        if (!IsConnected())
         {
             return;
         }
@@ -56,6 +58,29 @@ public class FadeController : MonoBehaviour
         {
             StartCoroutine(FadeInDelayed());
         }
+    }
+
+    private bool IsConnected()
+    {
+        return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+    }
+
+    private void Update()
+    {
+        if (!IsConnected() && fadeImage != null && fadeImage.color.a > 0f)
+        {
+            StopAllCoroutines();
+            SetAlpha(0f);
+        }
+    }
+
+    private void SetAlpha(float alpha)
+    {
+        if (fadeImage == null) return;
+
+        Color c = fadeImage.color;
+        c.a = alpha;
+        fadeImage.color = c;
     }
 
     private IEnumerator FadeInDelayed()
