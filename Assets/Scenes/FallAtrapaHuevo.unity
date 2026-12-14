@@ -2260,7 +2260,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RoundTimer
   ShowTopMostFoldoutHeaderGroup: 1
-  roundSeconds: 30
+  roundSeconds: 180
   basketTeam1: {fileID: 406497279}
   basketTeam2: {fileID: 995230228}
   eggSpawner: {fileID: 1138949831136272401}
