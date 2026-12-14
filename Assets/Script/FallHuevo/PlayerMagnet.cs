@@ -18,11 +18,7 @@ public class PlayerMagnet : NetworkBehaviour
     [SerializeField] private string eggTag = "Egg";
     [SerializeField] private string playerTag = "Player";
 
-    public NetworkVariable<bool> hasMagnet = new NetworkVariable<bool>(
-        false,
-        NetworkVariableReadPermission.Everyone,
-        NetworkVariableWritePermission.Server
-    );
+    public NetworkVariable<bool> hasMagnet = new NetworkVariable<bool>(false,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
 
     private bool isMagnetActive;
     private float magnetTimer;
@@ -69,9 +65,6 @@ public class PlayerMagnet : NetworkBehaviour
         Collider[] hits = Physics.OverlapSphere(transform.position, magnetRadius, pullableLayers);
         foreach (Collider hit in hits)
         {
-            // Ignorar cualquier collider de este mismo jugador.
-            // No basta con comparar hit.gameObject: el modelo (SK_Cat) tiene
-            // colliders propios en los huesos, y también hay que descartarlos.
             NetworkObject hitNetworkObject = hit.GetComponentInParent<NetworkObject>();
             if (hitNetworkObject != null && hitNetworkObject == NetworkObject)
             {
@@ -80,8 +73,6 @@ public class PlayerMagnet : NetworkBehaviour
 
             if (!hit.CompareTag(eggTag) && !hit.CompareTag(playerTag)) continue;
 
-            // No traer los objetos hasta dentro del cuerpo del jugador,
-            // porque chocan con su cápsula y lo empujan.
             if (Vector3.Distance(transform.position, hit.transform.position) <= stopDistance)
             {
                 continue;
