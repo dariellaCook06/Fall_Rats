@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using TMPro;
 using Unity.Collections;
 using Unity.Netcode;
@@ -14,6 +19,8 @@ public class NetworkUI : MonoBehaviour
     public TMP_InputField campoNombre;
 
     public TextMeshProUGUI textoAvisoNombre;
+
+    public TextMeshProUGUI textoIPHost;
 
     public string menuSceneName = "Menu";
 
@@ -74,29 +81,18 @@ public class NetworkUI : MonoBehaviour
             return;
         }
 
-        if (campoIP == null)
-        {
-            Debug.LogWarning("Falta asignar campoIP en el Inspector.");
-            return;
-        }
-
-        string ipEscrita = campoIP.text.Trim();
-        if (ipEscrita != "127.0.0.1")
-        {
-            Debug.LogWarning("Para crear el Host debes escribir 127.0.0.1 en el campo IP.");
-            return;
-        }
-
         TrySubscribe();
 
-        UnityTransport transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        var transport = NetworkManager.Singleton.GetComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
         if (transport != null)
         {
             transport.SetConnectionData("127.0.0.1", 7777, "0.0.0.0");
-            Debug.Log("Host started on 127.0.0.1:7777");
+            Debug.Log("Configurando Host en puerto 7777 y escuchando en 0.0.0.0 (todas las interfaces)");
         }
 
         NetworkManager.Singleton.StartHost();
+
+        MostrarIPHost(GetLocalIPAddress());
     }
 
     public void Join()
@@ -124,14 +120,13 @@ public class NetworkUI : MonoBehaviour
             ip = campoIP.text.Trim();
         }
 
-        UnityTransport transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        var transport = NetworkManager.Singleton.GetComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
         if (transport != null)
         {
             transport.SetConnectionData(ip, 7777);
             transport.ConnectTimeoutMS = 1000;
             transport.MaxConnectAttempts = 8;
-
-            Debug.Log($"Connecting to {ip}:7777");
+            Debug.Log($"Conectando a {ip}:7777 (Timeout: 8s)");
         }
 
         NetworkManager.Singleton.StartClient();
@@ -228,6 +223,47 @@ public class NetworkUI : MonoBehaviour
             nombreEnviado = true;
             break;
         }
+    }
+
+    private void MostrarIPHost(string ipLocal)
+    {
+        string mensaje = $"Tu IP: {ipLocal}  (puerto 7777)";
+
+        if (textoIPHost != null)
+        {
+            textoIPHost.text = mensaje;
+        }
+        else if (campoIP != null)
+        {
+            campoIP.text = ipLocal;
+        }
+
+        Debug.Log($"{mensaje} -> pásasela al cliente para que se conecte");
+    }
+
+    private string GetLocalIPAddress()
+    {
+        try
+        {
+            var host = System.Net.Dns.GetHostEntry(System.Net.Dns.GetHostName());
+            foreach (var ip in host.AddressList)
+            {
+                if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                {
+                    string ipStr = ip.ToString();
+                    if (!ipStr.StartsWith("127."))
+                    {
+                        return ipStr;
+                    }
+                }
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"No se pudo obtener la IP local: {e.Message}");
+        }
+
+        return "127.0.0.1";
     }
 
     private void TrySubscribe()
