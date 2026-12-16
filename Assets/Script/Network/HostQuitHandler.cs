@@ -6,16 +6,13 @@ public class HostQuitHandler : MonoBehaviour
 {
     void Update()
     {
-        // Si NO soy el host (soy cliente) y pierdo la conexión con el servidor...
+        if (NetworkManager.Singleton == null) return;
+
         if (!NetworkManager.Singleton.IsHost && !NetworkManager.Singleton.IsConnectedClient)
         {
-            // Comprobar cuál es la escena actual
-            string escenaActual = SceneManager.GetActiveScene().name;
-
-            // Solo cargar el menú si estamos en una escena de minijuego
-            if (escenaActual == "FallAtrapaHuevo" || escenaActual == "FallPlatform" || escenaActual == "FallCarrera")
+            if (SceneManager.GetActiveScene().name != "Menu")
             {
-                // ¡Cargamos la escena del Menú!
+                NetworkManager.Singleton.Shutdown();
                 SceneManager.LoadScene("Menu");
             }
         }
