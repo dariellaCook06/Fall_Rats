@@ -4,6 +4,7 @@ using Unity.Netcode;
 public class LobbyAviso : MonoBehaviour
 {
     public GameObject canvasAviso;
+    public AudioClip sonidoBoton;
     private bool mostrado = false;
 
     private void Start()
@@ -29,6 +30,13 @@ public class LobbyAviso : MonoBehaviour
 
     public void CerrarAviso()
     {
+        if (sonidoBoton != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+                audio.PlayOneShot(sonidoBoton);
+        }
+
         if (canvasAviso != null)
             canvasAviso.SetActive(false);
 
