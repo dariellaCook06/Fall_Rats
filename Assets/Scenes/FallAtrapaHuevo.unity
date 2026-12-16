@@ -1388,6 +1388,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3322690935238301308, guid: f41436111def67f449edff6d4c11627e, type: 3}
+      propertyPath: m_Volume
+      value: 0.005
+      objectReference: {fileID: 0}
     - target: {fileID: 3916004865337024261, guid: f41436111def67f449edff6d4c11627e, type: 3}
       propertyPath: m_Name
       value: MusicManager
@@ -2326,6 +2330,8 @@ MonoBehaviour:
   winnerPoints: 4
   loserPoints: 2
   secondsBeforeNextScene: 3
+  sonidoVictoria: {fileID: 8300000, guid: 9eefcfffd27b64c4fa64ab987e74e66c, type: 3}
+  sonidoPerdida: {fileID: 8300000, guid: 2426ceae252d2184d8a86a994713f390, type: 3}
   groundMask:
     serializedVersion: 2
     m_Bits: 0
@@ -6445,7 +6451,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.06
   m_Pitch: 1
   Loop: 0
   Mute: 0

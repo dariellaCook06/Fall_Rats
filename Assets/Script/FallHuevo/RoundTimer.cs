@@ -1,4 +1,3 @@
-
 using System.Collections;
 using TMPro;
 using Unity.Netcode;
@@ -21,14 +20,18 @@ public class RoundTimer : NetworkBehaviour
     public int loserPoints = 2;
     public float secondsBeforeNextScene = 2f;
 
+    [Header("Sonidos")]
+    public AudioClip sonidoVictoria;
+    public AudioClip sonidoPerdida;
+
     [Header("Inicio del temporizador")]
     public LayerMask groundMask;
 
-    public NetworkVariable<int> timeLeft = new NetworkVariable<int>(0,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+    public NetworkVariable<int> timeLeft = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-    public NetworkVariable<int> winningTeam = new NetworkVariable<int>(0,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+    public NetworkVariable<int> winningTeam = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-    public NetworkVariable<bool> timerStarted = new NetworkVariable<bool>(false,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+    public NetworkVariable<bool> timerStarted = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     private float elapsed;
     private bool ending;
@@ -207,10 +210,14 @@ public class RoundTimer : NetworkBehaviour
             }
 
             // Indicamos los puntos que recibirá el jugador
-            int puntos = (ganador != 0 && pc.teamId.Value == ganador) ? winnerPoints : loserPoints;
+            bool won = ganador != 0 && pc.teamId.Value == ganador;
+            int puntos = won ? winnerPoints : loserPoints;
 
             // Añadimos los puntos al jugador
             pc.AddPoints(puntos);
+
+            // Reproducimos en el cliente correspondiente el sonido según gane (4 pts) o pierda (2 pts)
+            PlayEndRoundSoundClientRpc(client.ClientId, won);
         }
 
         // Mostramos el resultado de la ronda a todos los jugadores
@@ -224,6 +231,25 @@ public class RoundTimer : NetworkBehaviour
         if (loader != null)
         {
             loader.LoadRandomMinigame();
+        }
+    }
+
+    [ClientRpc]
+    private void PlayEndRoundSoundClientRpc(ulong targetClientId, bool won)
+    {
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClientId != targetClientId)
+        {
+            return;
+        }
+
+        AudioClip clip = won ? sonidoVictoria : sonidoPerdida;
+        if (clip != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(clip);
+            }
         }
     }
 

@@ -12630,7 +12630,7 @@ MonoBehaviour:
   spinSpeed: 180
   invertDirection: 0
   canHitPlayers: 1
-  pushForce: 18
+  pushForce: 30
   upwardPush: 0.35
   hitCooldown: 0.2
   sonidoImpacto: {fileID: 8300000, guid: 39f9fff4a8b8a874ba3e78208eea813a, type: 3}
@@ -12674,7 +12674,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -13879,7 +13879,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -14052,7 +14052,7 @@ MonoBehaviour:
   spinSpeed: 180
   invertDirection: 1
   canHitPlayers: 1
-  pushForce: 18
+  pushForce: 30
   upwardPush: 0.35
   hitCooldown: 0.2
   sonidoImpacto: {fileID: 8300000, guid: 39f9fff4a8b8a874ba3e78208eea813a, type: 3}
@@ -16929,7 +16929,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -18523,7 +18523,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -18696,7 +18696,7 @@ MonoBehaviour:
   spinSpeed: 180
   invertDirection: 1
   canHitPlayers: 1
-  pushForce: 18
+  pushForce: 30
   upwardPush: 0.35
   hitCooldown: 0.2
   sonidoImpacto: {fileID: 8300000, guid: 39f9fff4a8b8a874ba3e78208eea813a, type: 3}
@@ -19227,7 +19227,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -19400,7 +19400,7 @@ MonoBehaviour:
   spinSpeed: 180
   invertDirection: 1
   canHitPlayers: 1
-  pushForce: 18
+  pushForce: 30
   upwardPush: 0.35
   hitCooldown: 0.2
   sonidoImpacto: {fileID: 8300000, guid: 39f9fff4a8b8a874ba3e78208eea813a, type: 3}
@@ -19549,7 +19549,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -19722,7 +19722,7 @@ MonoBehaviour:
   spinSpeed: 180
   invertDirection: 0
   canHitPlayers: 1
-  pushForce: 18
+  pushForce: 30
   upwardPush: 0.35
   hitCooldown: 0.2
   sonidoImpacto: {fileID: 8300000, guid: 39f9fff4a8b8a874ba3e78208eea813a, type: 3}
@@ -21912,7 +21912,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.027
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -22085,7 +22085,7 @@ MonoBehaviour:
   spinSpeed: 180
   invertDirection: 0
   canHitPlayers: 1
-  pushForce: 18
+  pushForce: 30
   upwardPush: 0.35
   hitCooldown: 0.2
   sonidoImpacto: {fileID: 8300000, guid: 39f9fff4a8b8a874ba3e78208eea813a, type: 3}
