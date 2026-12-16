@@ -41,6 +41,11 @@ public class PlayerController : NetworkBehaviour
 
     public Camera playerCamera;
 
+    [Header("Sonidos")]
+    public AudioClip sonidoSaltar;
+    public AudioClip sonidoCaminar;
+    public AudioClip sonidoCorrer;
+
     private Vector3 moveDirection;
     private bool isSprinting;
 
@@ -56,8 +61,9 @@ public class PlayerController : NetworkBehaviour
     // Temporizador interno del buffer de salto en el servidor
     private float jumpBufferCounter;
 
-    // Sonido del salto
+    // Sonido del salto y pasos
     private AudioSource jumpSound;
+    private AudioSource footstepAudioSource;
 
     // Estado de animación calculado en el servidor y leído por todos (0 = parado, 0.5 = andar, 1 = correr)
     private NetworkVariable<float> animSpeed = new NetworkVariable<float>(
@@ -134,6 +140,22 @@ public class PlayerController : NetworkBehaviour
         animator = GetComponentInChildren<Animator>();
         jumpSound = GetComponent<AudioSource>();
 
+        AudioSource[] sources = GetComponents<AudioSource>();
+        if (sources.Length > 1)
+        {
+            footstepAudioSource = sources[1];
+        }
+        else if (jumpSound != null)
+        {
+            footstepAudioSource = gameObject.AddComponent<AudioSource>();
+            footstepAudioSource.playOnAwake = false;
+            footstepAudioSource.spatialBlend = jumpSound.spatialBlend;
+            footstepAudioSource.minDistance = jumpSound.minDistance;
+            footstepAudioSource.maxDistance = jumpSound.maxDistance;
+            footstepAudioSource.rolloffMode = jumpSound.rolloffMode;
+            footstepAudioSource.volume = jumpSound.volume;
+        }
+
         if (playerCamera == null)
         {
             playerCamera = GetComponentInChildren<Camera>();
@@ -171,6 +193,11 @@ public class PlayerController : NetworkBehaviour
 
         superSpeedBonus = 0f;
         ResetExternalVelocity();
+
+        if (footstepAudioSource != null && footstepAudioSource.isPlaying)
+        {
+            footstepAudioSource.Stop();
+        }
     }
 
     private void Update()
@@ -181,6 +208,8 @@ public class PlayerController : NetworkBehaviour
             animator.SetFloat("Speed", animSpeed.Value);
             animator.SetBool("Grounded", animGrounded.Value);
         }
+
+        UpdateMovementAudio();
 
         // Solo el jugador dueño lee sus propias teclas
         if (!IsOwner)
@@ -265,6 +294,39 @@ public class PlayerController : NetworkBehaviour
         }
     }
 
+    private void UpdateMovementAudio()
+    {
+        if (footstepAudioSource == null)
+        {
+            return;
+        }
+
+        bool grounded = animGrounded.Value;
+        float speedVal = animSpeed.Value;
+
+        AudioClip targetClip = null;
+        if (grounded && speedVal > 0.05f)
+        {
+            targetClip = speedVal >= 0.75f ? sonidoCorrer : sonidoCaminar;
+        }
+
+        if (targetClip == null)
+        {
+            if (footstepAudioSource.isPlaying)
+            {
+                footstepAudioSource.Stop();
+            }
+            return;
+        }
+
+        if (footstepAudioSource.clip != targetClip || !footstepAudioSource.isPlaying)
+        {
+            footstepAudioSource.clip = targetClip;
+            footstepAudioSource.loop = true;
+            footstepAudioSource.Play();
+        }
+    }
+
     [ServerRpc]
     private void SubmitInputServerRpc(Vector3 dir, bool wantsSprint)
     {
@@ -342,7 +404,14 @@ public class PlayerController : NetworkBehaviour
     {
         if (jumpSound != null)
         {
-            jumpSound.Play();
+            if (sonidoSaltar != null)
+            {
+                jumpSound.PlayOneShot(sonidoSaltar);
+            }
+            else
+            {
+                jumpSound.Play();
+            }
         }
     }
 

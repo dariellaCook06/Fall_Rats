@@ -17,6 +17,8 @@ public class SonicShout : NetworkBehaviour
     [Tooltip("Arrastra aquí el objeto visual (ShoutVisual)")]
     public GameObject shoutAreaVisual;
 
+    public AudioClip sonidoGrito;
+
     private Animator animator;
     private float timer;
 
@@ -64,6 +66,28 @@ public class SonicShout : NetworkBehaviour
         {
             animator.SetTrigger("Roar");
         }
+
+        if (sonidoGrito != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.clip = sonidoGrito;
+                audio.loop = true;
+                audio.Play();
+            }
+        }
+    }
+
+    [ClientRpc]
+    private void StopRoarSoundClientRpc()
+    {
+        AudioSource audio = GetComponent<AudioSource>();
+        if (audio != null && audio.clip == sonidoGrito && audio.isPlaying)
+        {
+            audio.Stop();
+            audio.loop = false;
+        }
     }
 
     private void FixedUpdate()
@@ -75,6 +99,7 @@ public class SonicShout : NetworkBehaviour
         if (timer <= 0f)
         {
             SetVisualClientRpc(false);
+            StopRoarSoundClientRpc();
             return;
         }
 

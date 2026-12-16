@@ -10,9 +10,11 @@ public class SwingingHammer : NetworkBehaviour
 
     [Header("Golpe")]
     public bool canHitPlayers = true;
-    public float pushForce = 12f;
-    public float upwardPush = 0.35f;
+    public float pushForce = 20f;
+    public float upwardPush = 0.5f;
     public float hitCooldown = 0.2f;
+
+    public AudioClip sonidoImpacto;
 
     private Rigidbody rb;
     private readonly Dictionary<ulong, float> lastHitTimes = new Dictionary<ulong, float>();
@@ -76,5 +78,20 @@ public class SwingingHammer : NetworkBehaviour
         // Aplicamos el empujón al jugador
         pushDir.y = upwardPush;
         playerRb.AddForce(pushDir * pushForce, ForceMode.Impulse);
+
+        PlayImpactSoundClientRpc();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PlayImpactSoundClientRpc()
+    {
+        if (sonidoImpacto != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoImpacto);
+            }
+        }
     }
 }

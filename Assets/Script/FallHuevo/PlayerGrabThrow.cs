@@ -8,6 +8,9 @@ public class PlayerGrabThrow : NetworkBehaviour
     public float pickupRadius = 2.2f;
     public Transform throwOrigin;
 
+    public AudioClip sonidoAgarrar;
+    public AudioClip sonidoSoltar;
+
     private NetworkObject playerNetObj;
     private NetworkGrabbable currentGrabbable;
 
@@ -62,6 +65,8 @@ public class PlayerGrabThrow : NetworkBehaviour
         if (NetworkManager.Singleton == null || playerNetObj == null)
             return;
 
+        bool releasedAny = false;
+
         foreach (NetworkObject obj in NetworkManager.Singleton.SpawnManager.SpawnedObjects.Values)
         {
             if (obj == null)
@@ -75,6 +80,12 @@ public class PlayerGrabThrow : NetworkBehaviour
                 continue;
 
             grabbable.ReleaseByServer();
+            releasedAny = true;
+        }
+
+        if (releasedAny)
+        {
+            PlayReleaseSoundClientRpc();
         }
     }
 
@@ -159,8 +170,36 @@ public class PlayerGrabThrow : NetworkBehaviour
         // Comprobamos si se ha podido recoger el objeto
         if (grabbable.TryGrabByServer(playerNetObj))
         {
+            PlayGrabSoundClientRpc();
+
             // Confirmamos que el jugador ha recogido el objeto
             ConfirmGrabClientRpc(grabbable.NetworkObjectId);
+        }
+    }
+
+    [ClientRpc]
+    private void PlayGrabSoundClientRpc()
+    {
+        if (sonidoAgarrar != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoAgarrar);
+            }
+        }
+    }
+
+    [ClientRpc]
+    private void PlayReleaseSoundClientRpc()
+    {
+        if (sonidoSoltar != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoSoltar);
+            }
         }
     }
 
@@ -197,5 +236,6 @@ public class PlayerGrabThrow : NetworkBehaviour
 
         // Lanzamos el objeto desde el servidor
         grabbable.ThrowByServer(forwardDir);
+        PlayReleaseSoundClientRpc();
     }
 }

@@ -29,6 +29,8 @@ public class FinalRanking : NetworkBehaviour
     public GameObject textoEspera;
     public string lobbySceneName = "Lobby";
 
+    public AudioClip sonidoFinal;
+
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
@@ -50,6 +52,8 @@ public class FinalRanking : NetworkBehaviour
         {
             textoEspera.SetActive(!esHost);
         }
+
+        ReproducirSonidoFinal();
 
         // Actualizamos el ranking al aparecer el objeto en la red
         UpdateRankingUI();
@@ -77,8 +81,37 @@ public class FinalRanking : NetworkBehaviour
 
     private void Start()
     {
+        ReproducirSonidoFinal();
+
         // Actualizamos el ranking al iniciar
         UpdateRankingUI();
+    }
+
+    private void ReproducirSonidoFinal()
+    {
+        if (sonidoFinal == null)
+        {
+            return;
+        }
+
+        AudioSource audio = GetComponent<AudioSource>();
+        if (audio == null)
+        {
+            return;
+        }
+
+        if (audio.loop)
+        {
+            if (!audio.isPlaying || audio.clip != sonidoFinal)
+            {
+                audio.clip = sonidoFinal;
+                audio.Play();
+            }
+        }
+        else
+        {
+            audio.PlayOneShot(sonidoFinal);
+        }
     }
 
     public void OnReturnLobbyClicked()

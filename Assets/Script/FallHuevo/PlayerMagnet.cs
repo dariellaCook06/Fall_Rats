@@ -18,10 +18,13 @@ public class PlayerMagnet : NetworkBehaviour
     [SerializeField] private string eggTag = "Egg";
     [SerializeField] private string playerTag = "Player";
 
-    public NetworkVariable<bool> hasMagnet = new NetworkVariable<bool>(false,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+    public AudioClip sonidoIman;
+
+    public NetworkVariable<bool> hasMagnet = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     private bool isMagnetActive;
     private float magnetTimer;
+    private bool isSoundPlaying;
 
     private bool IsSceneAllowed => SceneManager.GetActiveScene().name == requiredSceneName;
     private bool CanUseMagnet => IsSceneAllowed && hasMagnet.Value;
@@ -52,6 +55,7 @@ public class PlayerMagnet : NetworkBehaviour
         if (!CanUseMagnet || !isMagnetActive)
         {
             isMagnetActive = false;
+            SetMagnetSoundState(false);
             return;
         }
 
@@ -59,8 +63,11 @@ public class PlayerMagnet : NetworkBehaviour
         if (magnetTimer <= 0f)
         {
             isMagnetActive = false;
+            SetMagnetSoundState(false);
             return;
         }
+
+        SetMagnetSoundState(true);
 
         Collider[] hits = Physics.OverlapSphere(transform.position, magnetRadius, pullableLayers);
         foreach (Collider hit in hits)
@@ -89,6 +96,39 @@ public class PlayerMagnet : NetworkBehaviour
             else
             {
                 hit.transform.position += step;
+            }
+        }
+    }
+
+    private void SetMagnetSoundState(bool play)
+    {
+        if (isSoundPlaying == play) return;
+
+        isSoundPlaying = play;
+        SetMagnetSoundClientRpc(play);
+    }
+
+    [ClientRpc]
+    private void SetMagnetSoundClientRpc(bool play)
+    {
+        if (sonidoIman == null) return;
+
+        AudioSource audio = GetComponent<AudioSource>();
+        if (audio == null) return;
+
+        if (play)
+        {
+            if (!audio.isPlaying || audio.clip != sonidoIman)
+            {
+                audio.clip = sonidoIman;
+                audio.Play();
+            }
+        }
+        else
+        {
+            if (audio.isPlaying && audio.clip == sonidoIman)
+            {
+                audio.Stop();
             }
         }
     }

@@ -12,6 +12,7 @@ public class ZonePoint : NetworkBehaviour
     public float delayBeforeNextScene = 2f;
 
     public AudioClip sonidoGanar;
+    public AudioClip sonidoPerder;
 
     private readonly List<ulong> aliveClients = new List<ulong>();
     private bool roundFinished = false;
@@ -62,6 +63,7 @@ public class ZonePoint : NetworkBehaviour
 
         if (survivorsLeft == 1)
         {
+            PlayLoseSoundClientRpc(clientId);
             GiveFirstPlace(aliveClients[0]);
             PlayWinSoundClientRpc();
             StartCoroutine(NextRoundRoutine());
@@ -70,6 +72,10 @@ public class ZonePoint : NetworkBehaviour
         {
             PlayWinSoundClientRpc();
             StartCoroutine(NextRoundRoutine());
+        }
+        else
+        {
+            PlayLoseSoundClientRpc(clientId);
         }
     }
 
@@ -146,6 +152,22 @@ public class ZonePoint : NetworkBehaviour
             if (audio != null)
             {
                 audio.PlayOneShot(sonidoGanar);
+            }
+        }
+    }
+
+    [ClientRpc]
+    private void PlayLoseSoundClientRpc(ulong loserClientId)
+    {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId != loserClientId)
+            return;
+
+        if (sonidoPerder != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoPerder);
             }
         }
     }
