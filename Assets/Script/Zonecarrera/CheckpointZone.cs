@@ -1,10 +1,11 @@
-
 using Unity.Netcode;
 using UnityEngine;
 
 public class CheckpointZone : NetworkBehaviour
 {
     public ZoneCarrera zoneCarrera;
+
+    public AudioClip sonidoRespawn;
 
     private void Awake()
     {
@@ -50,5 +51,26 @@ public class CheckpointZone : NetworkBehaviour
 
         // Guardamos la posición del checkpoint del jugador
         zoneCarrera.SaveCheckpoint(player.OwnerClientId, transform.position);
+
+        // Reproducimos el sonido solo en el cliente del jugador que tocó el checkpoint
+        PlayRespawnSoundClientRpc(player.OwnerClientId);
+    }
+
+    [ClientRpc]
+    private void PlayRespawnSoundClientRpc(ulong targetClientId)
+    {
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClientId != targetClientId)
+        {
+            return;
+        }
+
+        if (sonidoRespawn != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoRespawn);
+            }
+        }
     }
 }
