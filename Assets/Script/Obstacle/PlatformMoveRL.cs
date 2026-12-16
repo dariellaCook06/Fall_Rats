@@ -85,18 +85,18 @@ public class PlatformMoveRL : NetworkBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        // Comprobamos si somos el servidor
-        if (!IsServer)
-        {
-            return;
-        }
+        if (!IsServer) return;
 
-        // Buscamos el controlador del jugador que ha tocado la plataforma
         PlayerController player = collision.gameObject.GetComponentInParent<PlayerController>();
-        if (player != null)
+        if (player == null) return;
+
+        for (int i = 0; i < collision.contactCount; i++)
         {
-            // Guardamos el Rigidbody del jugador
-            playerRb = player.GetComponent<Rigidbody>();
+            if (collision.GetContact(i).normal.y < -0.5f)
+            {
+                playerRb = player.GetComponent<Rigidbody>();
+                break;
+            }
         }
     }
 

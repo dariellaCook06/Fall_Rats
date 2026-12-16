@@ -109,10 +109,23 @@ public class PlatformMovesCarrier : NetworkBehaviour
     {
         if (!IsServer) return;
 
-        Rigidbody playerRb = collision.rigidbody;
-        if (playerRb != null && collision.gameObject.CompareTag("Player") && !playersOnTop.Contains(playerRb))
+        Rigidbody playerRb = collision.rigidbody != null
+            ? collision.rigidbody
+            : collision.collider.GetComponentInParent<Rigidbody>();
+
+        if (playerRb == null || !collision.gameObject.CompareTag("Player")) return;
+
+        // Solo contamos al jugador si está encima, no si toca el costado
+        for (int i = 0; i < collision.contactCount; i++)
         {
-            playersOnTop.Add(playerRb);
+            if (collision.GetContact(i).normal.y < -0.5f)
+            {
+                if (!playersOnTop.Contains(playerRb))
+                {
+                    playersOnTop.Add(playerRb);
+                }
+                break;
+            }
         }
     }
 

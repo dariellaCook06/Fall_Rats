@@ -373,7 +373,8 @@ public class PlayerController : NetworkBehaviour
         }
 
         Vector3 origin = transform.position + Vector3.up * 0.25f;
-        return Physics.SphereCast(origin, groundCheckRadius, Vector3.down, out _, groundCheckDistance, ~0, QueryTriggerInteraction.Ignore);
+        return Physics.SphereCast(origin, groundCheckRadius, Vector3.down, out RaycastHit hit, groundCheckDistance, ~0, QueryTriggerInteraction.Ignore)
+            && hit.normal.y > 0.5f;
     }
 
     // Valida y aplica el salto exclusivamente en el servidor

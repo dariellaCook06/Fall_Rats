@@ -64,9 +64,19 @@ public class PlatformDown : NetworkBehaviour
         }
 
         // Comprobamos si hemos tocado a un jugador
-        if (collision.gameObject.GetComponentInParent<PlayerController>() != null)
+        if (collision.gameObject.GetComponentInParent<PlayerController>() == null)
         {
-            StartCountdownServerRpc();
+            return;
+        }
+
+        // Solo iniciamos la cuenta atrás si el jugador está encima, no si toca el costado
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            if (collision.GetContact(i).normal.y < -0.5f)
+            {
+                StartCountdownServerRpc();
+                break;
+            }
         }
     }
 
