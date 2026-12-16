@@ -67,9 +67,6 @@ public class SonicShout : NetworkBehaviour
             animator.SetTrigger("Roar");
         }
 
-        // Solo el jugador dueño escucha el sonido en bucle del grito
-        if (!IsOwner) return;
-
         if (sonidoGrito != null)
         {
             AudioSource audio = GetComponent<AudioSource>();
@@ -85,8 +82,6 @@ public class SonicShout : NetworkBehaviour
     [ClientRpc]
     private void StopRoarSoundClientRpc()
     {
-        if (!IsOwner) return;
-
         AudioSource audio = GetComponent<AudioSource>();
         if (audio != null && audio.clip == sonidoGrito && audio.isPlaying)
         {

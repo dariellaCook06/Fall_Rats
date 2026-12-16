@@ -8,6 +8,11 @@ public class MenuController : MonoBehaviour
     public void LoadLobbyScene()
     {
         ReproducirSonido();
+        Invoke("CargarLobby", 0.7f);
+    }
+
+    void CargarLobby()
+    {
         SceneManager.LoadScene("Lobby");
     }
 
@@ -27,7 +32,11 @@ public class MenuController : MonoBehaviour
     {
         if (sonidoClic != null)
         {
-            GetComponent<AudioSource>().PlayOneShot(sonidoClic);
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoClic);
+            }
         }
     }
 }
