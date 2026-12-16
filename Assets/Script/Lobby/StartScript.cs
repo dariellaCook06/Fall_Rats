@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using Unity.Collections;
 using Unity.Netcode;
@@ -15,6 +16,9 @@ public class StartScript : NetworkBehaviour
 
     //arrastra aquí el TMP_InputField donde el jugador escribe su nombre.
     public TMP_InputField nameInput;
+
+    public AudioClip sonidoReadyExit;
+    public AudioClip sonidoBegin;
 
     private int readyCount = 0;
     private bool isReady = false;
@@ -80,6 +84,8 @@ public class StartScript : NetworkBehaviour
     {
         if (!IsSpawned || isStarting) return;
 
+        ReproducirSonido(sonidoReadyExit);
+
         //guarda el nombre escrito antes de marcar el Ready.
         SubmitPlayerName();
 
@@ -112,9 +118,18 @@ public class StartScript : NetworkBehaviour
         int total = NetworkManager.Singleton != null ? NetworkManager.Singleton.ConnectedClientsIds.Count : 0;
         if (total < 2 || readyCount < total) return;
 
+        ReproducirSonido(sonidoBegin);
+
         isStarting = true;
         if (beginButton != null)
             beginButton.interactable = false;
+
+        StartCoroutine(BeginAfterDelay());
+    }
+
+    private IEnumerator BeginAfterDelay()
+    {
+        yield return new WaitForSeconds(0.7f);
 
         // Cierra el panel y devuelve el cursor antes de cambiar de escena
         CloseStartUiClientRpc();
@@ -146,6 +161,8 @@ public class StartScript : NetworkBehaviour
 
     public void Exit()
     {
+        ReproducirSonido(sonidoReadyExit);
+
         HideStartCanvas();
 
         // Cierra también la zona (si no, se queda el cursor suelto y el "T" roto).
@@ -157,6 +174,18 @@ public class StartScript : NetworkBehaviour
         else
         {
             PlayerCamera.SetCursorVisible(false);
+        }
+    }
+
+    void ReproducirSonido(AudioClip clip)
+    {
+        if (clip != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(clip);
+            }
         }
     }
 

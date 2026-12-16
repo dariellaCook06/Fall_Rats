@@ -11,16 +11,21 @@ public class WeightPlatform : NetworkBehaviour
 
     public Transform platformPivot;
 
+    public AudioClip sonidoPlataforma;
+
     private readonly List<Rigidbody> playersOnPlatform = new List<Rigidbody>();
     private readonly HashSet<Collider> platformColliderSet = new HashSet<Collider>();
     private Rigidbody rb;
     private Quaternion initialRot;
     private Vector3 pivotLocalPos;
+    private AudioSource audioSource;
+    private bool isMovingSoundPlaying = false;
 
     private void Awake()
     {
         // Buscamos el Rigidbody de la plataforma
         rb = GetComponent<Rigidbody>();
+        audioSource = GetComponent<AudioSource>();
 
         // Guardamos los colliders de la plataforma
         Collider[] platformColliders = GetComponentsInChildren<Collider>();
@@ -72,7 +77,22 @@ public class WeightPlatform : NetworkBehaviour
         float speed = playersOnPlatform.Count > 0 ? tiltSpeed : returnSpeed;
 
         // Movemos el ángulo suavemente hasta alcanzar el deseado
+        float previousAngle = currentAngle;
         currentAngle = Mathf.MoveTowards(currentAngle, target, maxTiltAngle * Mathf.Max(speed, 0.01f) * 0.25f * Time.fixedDeltaTime);
+
+        bool movingNow = Mathf.Abs(currentAngle - previousAngle) > 0.001f;
+        if (movingNow != isMovingSoundPlaying)
+        {
+            isMovingSoundPlaying = movingNow;
+            if (haySesionDeRed && IsSpawned)
+            {
+                SetPlatformSoundClientRpc(movingNow);
+            }
+            else
+            {
+                ApplyPlatformSound(movingNow);
+            }
+        }
 
         // Calculamos la nueva rotación de la plataforma
         Vector3 worldAxis = (initialRot * Vector3.forward).normalized;
@@ -95,6 +115,34 @@ public class WeightPlatform : NetworkBehaviour
             nextPos.y = playerRb.position.y;
 
             playerRb.MovePosition(nextPos);
+        }
+    }
+
+    [ClientRpc]
+    private void SetPlatformSoundClientRpc(bool play)
+    {
+        ApplyPlatformSound(play);
+    }
+
+    private void ApplyPlatformSound(bool play)
+    {
+        if (audioSource == null || sonidoPlataforma == null) return;
+
+        if (play)
+        {
+            if (!audioSource.isPlaying || audioSource.clip != sonidoPlataforma)
+            {
+                audioSource.clip = sonidoPlataforma;
+                audioSource.loop = true;
+                audioSource.Play();
+            }
+        }
+        else
+        {
+            if (audioSource.isPlaying && audioSource.clip == sonidoPlataforma)
+            {
+                audioSource.Stop();
+            }
         }
     }
 

@@ -3,16 +3,31 @@ using UnityEngine.SceneManagement;
 
 public class MenuController : MonoBehaviour
 {
-    // Método para ir al Lobby por nombre de escena
+    public AudioClip sonidoClic;
+
     public void LoadLobbyScene()
     {
+        ReproducirSonido();
         SceneManager.LoadScene("Lobby");
     }
 
-    // Método para salir del juego
     public void QuitGame()
     {
-        Debug.Log("Saliendo del juego...");
+        ReproducirSonido();
+        // Espera 2 segundos y luego cierra
+        Invoke("CerrarJuego", 0.7f);
+    }
+
+    void CerrarJuego()
+    {
         Application.Quit();
+    }
+
+    void ReproducirSonido()
+    {
+        if (sonidoClic != null)
+        {
+            GetComponent<AudioSource>().PlayOneShot(sonidoClic);
+        }
     }
 }

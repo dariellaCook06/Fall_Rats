@@ -11,6 +11,8 @@ public class ZonePoint : NetworkBehaviour
     public NextMinigameLoader nextMinigameLoader;
     public float delayBeforeNextScene = 2f;
 
+    public AudioClip sonidoGanar;
+
     private readonly List<ulong> aliveClients = new List<ulong>();
     private bool roundFinished = false;
 
@@ -61,10 +63,12 @@ public class ZonePoint : NetworkBehaviour
         if (survivorsLeft == 1)
         {
             GiveFirstPlace(aliveClients[0]);
+            PlayWinSoundClientRpc();
             StartCoroutine(NextRoundRoutine());
         }
         else if (survivorsLeft == 0)
         {
+            PlayWinSoundClientRpc();
             StartCoroutine(NextRoundRoutine());
         }
     }
@@ -131,6 +135,19 @@ public class ZonePoint : NetworkBehaviour
             nextMinigameLoader.LoadRanking();
         else
             nextMinigameLoader.LoadRandomMinigame();
+    }
+
+    [ClientRpc]
+    private void PlayWinSoundClientRpc()
+    {
+        if (sonidoGanar != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoGanar);
+            }
+        }
     }
 
     [ClientRpc]

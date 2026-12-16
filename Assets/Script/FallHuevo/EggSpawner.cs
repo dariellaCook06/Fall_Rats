@@ -18,6 +18,8 @@ public class EggSpawner : NetworkBehaviour
     public Vector3 spawnCenter = Vector3.zero;
     public Vector3 spawnAreaSize = new Vector3(14f, 0f, 10f);
 
+    public AudioClip eggSpawnClip;
+
     private readonly List<NetworkObject> spawnedEggs = new List<NetworkObject>();
 
     public void StopSpawning()
@@ -83,7 +85,7 @@ public class EggSpawner : NetworkBehaviour
         // Repetimos la aparición según la cantidad indicada
         for (int i = 0; i < eggCount; i++)
         {
-            float waitTime = useRandomInterval ? Random.Range(minSpawnInterval, maxSpawnInterval): spawnInterval;
+            float waitTime = useRandomInterval ? Random.Range(minSpawnInterval, maxSpawnInterval) : spawnInterval;
 
             // Esperamos el tiempo indicado entre cada aparición
             yield return new WaitForSeconds(waitTime);
@@ -108,8 +110,23 @@ public class EggSpawner : NetworkBehaviour
             NetworkObject eggInstance = Instantiate(eggPrefab, spawnPos, Quaternion.identity);
             eggInstance.Spawn(true);
 
+            PlayEggSpawnSoundClientRpc();
+
             // Guardamos el huevo en la lista
             spawnedEggs.Add(eggInstance);
+        }
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PlayEggSpawnSoundClientRpc()
+    {
+        if (eggSpawnClip != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(eggSpawnClip);
+            }
         }
     }
 

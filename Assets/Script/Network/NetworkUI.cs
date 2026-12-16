@@ -24,6 +24,8 @@ public class NetworkUI : MonoBehaviour
 
     public string menuSceneName = "Menu";
 
+    public AudioClip sonidoClic;
+
     private string ip = "127.0.0.1";
     private string nombrePendiente = "";
     private bool nombreEnviado = false;
@@ -65,6 +67,8 @@ public class NetworkUI : MonoBehaviour
 
     public void Host()
     {
+        ReproducirSonido();
+
         if (NetworkManager.Singleton == null)
         {
             return;
@@ -97,6 +101,8 @@ public class NetworkUI : MonoBehaviour
 
     public void Join()
     {
+        ReproducirSonido();
+
         if (NetworkManager.Singleton == null)
         {
             return;
@@ -130,6 +136,14 @@ public class NetworkUI : MonoBehaviour
         }
 
         NetworkManager.Singleton.StartClient();
+    }
+
+    void ReproducirSonido()
+    {
+        if (sonidoClic != null)
+        {
+            GetComponent<AudioSource>().PlayOneShot(sonidoClic);
+        }
     }
 
     public void LeaveLobby()

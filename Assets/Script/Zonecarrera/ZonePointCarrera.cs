@@ -17,6 +17,9 @@ public class ZonePointCarrera : NetworkBehaviour
     [Header("Inicio del temporizador")]
     public LayerMask groundMask;
 
+    public AudioClip sonidoPerder;
+    public AudioClip sonidoGanar;
+
     public NetworkVariable<int> timeLeft = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     public NetworkVariable<bool> timerStarted = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -170,6 +173,9 @@ public class ZonePointCarrera : NetworkBehaviour
         // Añadimos los puntos al jugador
         player.AddPoints(pts);
 
+        // Reproducimos el sonido de ganar para el jugador que llegó a meta
+        PlayWinSoundClientRpc(clientId);
+
         // Teletransportamos al jugador a la zona de llegada
         TeleportToFinish(player);
 
@@ -215,10 +221,59 @@ public class ZonePointCarrera : NetworkBehaviour
         return 2;
     }
 
+    private void NotifyZeroPointsLosers()
+    {
+        if (!IsServer || NetworkManager.Singleton == null)
+            return;
+
+        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+        {
+            if (client.PlayerObject != null && client.PlayerObject.CompareTag("Player") && !finishedClients.Contains(client.ClientId))
+            {
+                PlayLoseSoundClientRpc(client.ClientId);
+            }
+        }
+    }
+
+    [ClientRpc]
+    private void PlayWinSoundClientRpc(ulong winnerClientId)
+    {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId != winnerClientId)
+            return;
+
+        if (sonidoGanar != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoGanar);
+            }
+        }
+    }
+
+    [ClientRpc]
+    private void PlayLoseSoundClientRpc(ulong loserClientId)
+    {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId != loserClientId)
+            return;
+
+        if (sonidoPerder != null)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null)
+            {
+                audio.PlayOneShot(sonidoPerder);
+            }
+        }
+    }
+
     private IEnumerator FinishRoundRoutine()
     {
         // Indicamos que la ronda ha terminado
         roundFinished = true;
+
+        // Reproducimos el sonido a quienes no terminaron antes de que acabe el tiempo
+        NotifyZeroPointsLosers();
 
         // Esperamos antes de cargar el siguiente minijuego
         yield return new WaitForSeconds(delayBeforeNextScene);

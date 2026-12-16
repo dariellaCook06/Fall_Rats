@@ -1,4 +1,3 @@
-
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -14,6 +13,8 @@ public class SuperSpeedPlayyer : NetworkBehaviour
     public Collider triggerCube;
 
     public GameObject visualObject;
+
+    public AudioClip superSpeedClip;
 
     private bool hasSpawnedOnce = false;
     private bool alreadyCollected = false;
@@ -91,8 +92,25 @@ public class SuperSpeedPlayyer : NetworkBehaviour
         // Ocultamos el power-up en servidor y clientes
         SetPickupStateClientRpc(false);
 
+        // Reproducimos el sonido de supervelocidad en servidor y clientes
+        PlaySuperSpeedSoundClientRpc();
+
         // Activamos la supervelocidad en el jugador
         player.ActivateSuperSpeed(extraSpeed, buffDuration);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PlaySuperSpeedSoundClientRpc()
+    {
+        // Reproducimos el clip si está asignado y hay AudioSource
+        if (superSpeedClip != null)
+        {
+            AudioSource audioSource = GetComponent<AudioSource>();
+            if (audioSource != null)
+            {
+                audioSource.PlayOneShot(superSpeedClip);
+            }
+        }
     }
 
     [Rpc(SendTo.ClientsAndHost)]
