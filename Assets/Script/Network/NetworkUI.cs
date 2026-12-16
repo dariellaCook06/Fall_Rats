@@ -30,6 +30,7 @@ public class NetworkUI : MonoBehaviour
     private string nombrePendiente = "";
     private bool nombreEnviado = false;
     private bool isSubscribed = false;
+    private bool estoyIntentandoConectar = false;
 
     private void OnEnable()
     {
@@ -52,6 +53,8 @@ public class NetworkUI : MonoBehaviour
 
         if (NetworkManager.Singleton.IsConnectedClient)
         {
+            estoyIntentandoConectar = false;
+
             if (panelConexion != null)
             {
                 panelConexion.SetActive(false);
@@ -110,7 +113,7 @@ public class NetworkUI : MonoBehaviour
 
         if (NetworkManager.Singleton.IsListening)
         {
-            return;
+            NetworkManager.Singleton.Shutdown();
         }
 
         //comprobar que el nombre sea obligatorio antes de unirse como Cliente
@@ -135,6 +138,7 @@ public class NetworkUI : MonoBehaviour
             Debug.Log($"Conectando a {ip}:7777 (Timeout: 8s)");
         }
 
+        estoyIntentandoConectar = true;
         NetworkManager.Singleton.StartClient();
     }
 
@@ -321,6 +325,18 @@ public class NetworkUI : MonoBehaviour
             if (panelConexion != null)
             {
                 panelConexion.SetActive(true);
+            }
+
+            if (estoyIntentandoConectar)
+            {
+                estoyIntentandoConectar = false;
+
+                if (textoAvisoNombre != null)
+                {
+                    textoAvisoNombre.text = "No se pudo conectar";
+                }
+
+                return;
             }
 
             string targetScene = string.IsNullOrWhiteSpace(menuSceneName) || menuSceneName == "MainMenu" ? "Menu" : menuSceneName.Trim();
