@@ -137,4 +137,9 @@ public class SonicShout : NetworkBehaviour
             targetRb.AddForce(dir * pushForce, ForceMode.Force);
         }
     }
+
+    public void RefreshAnimator()
+    {
+        animator = GetComponentInChildren<Animator>();
+    }
 }

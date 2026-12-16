@@ -535,4 +535,8 @@ public class PlayerController : NetworkBehaviour
         animSpeed.Value = moving ? (running ? 1f : 0.5f) : 0f;
         animGrounded.Value = IsGrounded();
     }
+    public void RefreshAnimator()
+    {
+        animator = GetComponentInChildren<Animator>();
+    }
 }
