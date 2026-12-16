@@ -180,6 +180,12 @@ public class PlayerGrabThrow : NetworkBehaviour
     [ClientRpc]
     private void PlayGrabSoundClientRpc()
     {
+        // Solo el jugador dueño escucha cuando agarra un huevo
+        if (!IsOwner)
+        {
+            return;
+        }
+
         if (sonidoAgarrar != null)
         {
             AudioSource audio = GetComponent<AudioSource>();
@@ -193,6 +199,12 @@ public class PlayerGrabThrow : NetworkBehaviour
     [ClientRpc]
     private void PlayReleaseSoundClientRpc()
     {
+        // Solo el jugador dueño escucha cuando lanza o suelta un huevo
+        if (!IsOwner)
+        {
+            return;
+        }
+
         if (sonidoSoltar != null)
         {
             AudioSource audio = GetComponent<AudioSource>();

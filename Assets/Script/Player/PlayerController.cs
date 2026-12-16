@@ -402,6 +402,12 @@ public class PlayerController : NetworkBehaviour
     [ClientRpc]
     private void PlayJumpSoundClientRpc()
     {
+        // Solo el jugador que salta escucha el sonido de salto
+        if (!IsOwner)
+        {
+            return;
+        }
+
         if (jumpSound != null)
         {
             if (sonidoSaltar != null)
